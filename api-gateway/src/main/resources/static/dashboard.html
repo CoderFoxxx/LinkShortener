@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard — Link Shortener</title>
+    <script>
+        (function () {
+            const saved = localStorage.getItem('theme');
+            const preferred = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', saved || preferred);
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #fafafa;
+            --surface: #ffffff;
+            --text: #111111;
+            --muted: #737373;
+            --border: #e5e5e5;
+            --border-focus: #111111;
+            --shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+            --btn-bg: #111111;
+            --btn-text: #ffffff;
+            --btn-hover: #2a2a2a;
+            --error: #dc2626;
+            --accent: #2563eb;
+        }
+
+        [data-theme="dark"] {
+            --bg: #0b0b0c;
+            --surface: #141416;
+            --text: #f5f5f5;
+            --muted: #8e8e93;
+            --border: #262629;
+            --border-focus: #f5f5f5;
+            --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+            --btn-bg: #f5f5f5;
+            --btn-text: #0b0b0c;
+            --btn-hover: #dcdcdc;
+            --error: #f87171;
+            --accent: #60a5fa;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            min-height: 100dvh;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+            transition: background-color 0.25s ease, color 0.25s ease;
+            padding: 32px 24px 64px;
+        }
+
+        .container {
+            max-width: 880px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 28px;
+        }
+
+        .back-link {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.2s ease;
+        }
+
+        .back-link:hover { color: var(--text); }
+
+        .theme-toggle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            display: grid;
+            place-items: center;
+            cursor: pointer;
+        }
+
+        .theme-toggle svg {
+            width: 18px;
+            height: 18px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        [data-theme="light"] .icon-sun { display: none; }
+        [data-theme="dark"] .icon-moon { display: none; }
+
+        .lookup-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 24px;
+        }
+
+        .lookup-bar input {
+            flex: 1;
+            height: 48px;
+            padding: 0 16px;
+            border-radius: 12px;
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 15px;
+            outline: none;
+        }
+
+        .lookup-bar input:focus { border-color: var(--border-focus); }
+
+        .lookup-bar button {
+            height: 48px;
+            padding: 0 20px;
+            border: none;
+            border-radius: 12px;
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .lookup-bar button:hover { background: var(--btn-hover); }
+
+        .error {
+            color: var(--error);
+            font-size: 14px;
+            margin-bottom: 16px;
+            min-height: 20px;
+        }
+
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: var(--shadow);
+        }
+
+        .kpi-label {
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .kpi-value {
+            font-size: 28px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chart-card {
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+
+        .breakdowns {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 14px;
+        }
+
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            padding: 7px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .list-item:last-child { border-bottom: none; }
+        .empty { color: var(--muted); font-size: 13.5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <a class="back-link" href="/">&larr; Shorten another link</a>
+            <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">
+                <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+            </button>
+        </header>
+
+        <form class="lookup-bar" id="lookupForm">
+            <input id="codeInput" type="text" placeholder="Enter short code (e.g. AbCd1234)" autocomplete="off" />
+            <button type="submit">View Analytics</button>
+        </form>
+
+        <p class="error" id="errorMsg"></p>
+
+        <section id="results" hidden>
+            <div class="kpis">
+                <div class="card">
+                    <div class="kpi-label">Total Clicks</div>
+                    <div class="kpi-value" id="totalClicks">0</div>
+                </div>
+                <div class="card">
+                    <div class="kpi-label">Unique Visitors</div>
+                    <div class="kpi-value" id="uniqueVisitors">0</div>
+                </div>
+                <div class="card">
+                    <div class="kpi-label">Last 24 Hours</div>
+                    <div class="kpi-value" id="last24hClicks">0</div>
+                </div>
+            </div>
+
+            <div class="card chart-card">
+                <div class="card-title">Clicks (Last 7 Days)</div>
+                <canvas id="clicksChart" height="100"></canvas>
+            </div>
+
+            <div class="breakdowns">
+                <div class="card">
+                    <div class="card-title">Top Referrers</div>
+                    <div id="referrersList"></div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Devices</div>
+                    <div id="devicesList"></div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Browsers</div>
+                    <div id="browsersList"></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const themeToggle = document.getElementById('themeToggle');
+        const lookupForm = document.getElementById('lookupForm');
+        const codeInput = document.getElementById('codeInput');
+        const errorMsg = document.getElementById('errorMsg');
+        const results = document.getElementById('results');
+        let chartInstance = null;
+
+        themeToggle.addEventListener('click', () => {
+            const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+        });
+
+        function renderList(containerId, items) {
+            const el = document.getElementById(containerId);
+            if (!items || items.length === 0) {
+                el.innerHTML = '<p class="empty">No data yet</p>';
+                return;
+            }
+            el.innerHTML = items.map(item =>
+                `<div class="list-item"><span>${item.label}</span><strong>${item.count}</strong></div>`
+            ).join('');
+        }
+
+        function renderChart(points) {
+            const ctx = document.getElementById('clicksChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: points.map(p => p.date),
+                    datasets: [{
+                        label: 'Clicks',
+                        data: points.map(p => p.clicks),
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        async function loadAnalytics(code) {
+            const clean = code.trim();
+            if (!clean) {
+                errorMsg.textContent = 'Please enter a short code.';
+                results.hidden = true;
+                return;
+            }
+            errorMsg.textContent = '';
+
+            try {
+                const [summaryRes, tsRes, breakdownRes] = await Promise.all([
+                    fetch(`/api/analytics/${encodeURIComponent(clean)}/summary`),
+                    fetch(`/api/analytics/${encodeURIComponent(clean)}/timeseries?days=7`),
+                    fetch(`/api/analytics/${encodeURIComponent(clean)}/breakdown`)
+                ]);
+
+                if (!summaryRes.ok || !tsRes.ok || !breakdownRes.ok) {
+                    throw new Error('Failed to load analytics');
+                }
+
+                const [summary, timeseries, breakdown] = await Promise.all([
+                    summaryRes.json(),
+                    tsRes.json(),
+                    breakdownRes.json()
+                ]);
+
+                document.getElementById('totalClicks').textContent = summary.totalClicks;
+                document.getElementById('uniqueVisitors').textContent = summary.uniqueVisitors;
+                document.getElementById('last24hClicks').textContent = summary.last24hClicks;
+
+                renderChart(timeseries);
+                renderList('referrersList', breakdown.referrers);
+                renderList('devicesList', breakdown.devices);
+                renderList('browsersList', breakdown.browsers);
+                results.hidden = false;
+            } catch {
+                errorMsg.textContent = 'Could not load analytics for that code.';
+                results.hidden = true;
+            }
+        }
+
+        lookupForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const code = codeInput.value.trim();
+            history.replaceState(null, '', `?code=${encodeURIComponent(code)}`);
+            loadAnalytics(code);
+        });
+
+        const initialCode = new URLSearchParams(window.location.search).get('code');
+        if (initialCode) {
+            codeInput.value = initialCode;
+            loadAnalytics(initialCode);
+        }
+    </script>
+</body>
+</html>
