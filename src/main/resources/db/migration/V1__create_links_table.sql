@@ -1,0 +1,6 @@
+CREATE TABLE links(
+    id BIGSERIAL PRIMARY KEY,
+    code VARCHAR(255) NOT NULL UNIQUE,
+    long_url TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE
+);
