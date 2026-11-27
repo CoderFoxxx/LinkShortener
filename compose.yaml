@@ -1,25 +1,13 @@
 services:
-  discovery-server:
-    build: ./discovery-server
-    ports:
-      - '8761:8761'
-    healthcheck:
-      test: ['CMD', 'wget', '-q', '--spider', 'http://localhost:8761/']
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
   api-gateway:
     build: ./api-gateway
     ports:
       - '8080:8080'
     environment:
-      - EUREKA_URI=http://discovery-server:8761/eureka/
-      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
+      - LINKS_SERVICE_URI=http://links-service:8081
+      - REDIRECT_SERVICE_URI=http://redirect-service:8082
+      - ANALYTICS_SERVICE_URI=http://analytics-service:8083
     depends_on:
-      discovery-server:
-        condition: service_healthy
       links-service:
         condition: service_started
       redirect-service:
@@ -38,14 +26,10 @@ services:
       - SPRING_DATASOURCE_PASSWORD=Q5h4oi5c!X70
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
-      - EUREKA_URI=http://discovery-server:8761/eureka/
-      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
     depends_on:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_healthy
-      discovery-server:
         condition: service_healthy
     restart: unless-stopped
 
@@ -54,17 +38,14 @@ services:
     ports:
       - '8082:8082'
     environment:
+      - LINKS_SERVICE_URI=http://links-service:8081
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - EUREKA_URI=http://discovery-server:8761/eureka/
-      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
     depends_on:
       redis:
         condition: service_healthy
       kafka:
-        condition: service_healthy
-      discovery-server:
         condition: service_healthy
       links-service:
         condition: service_started
@@ -79,14 +60,10 @@ services:
       - SPRING_DATASOURCE_USERNAME=default
       - SPRING_DATASOURCE_PASSWORD=Q5h4oi5c!X70
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
-      - EUREKA_URI=http://discovery-server:8761/eureka/
-      - EUREKA_INSTANCE_PREFER_IP_ADDRESS=true
     depends_on:
       clickhouse:
         condition: service_healthy
       kafka:
-        condition: service_healthy
-      discovery-server:
         condition: service_healthy
     restart: unless-stopped
 

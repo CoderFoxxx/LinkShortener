@@ -1,6 +1,5 @@
 rootProject.name = 'LinkShortener'
 
-include 'discovery-server'
 include 'api-gateway'
 include 'links-service'
 include 'redirect-service'

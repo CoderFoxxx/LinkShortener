@@ -16,9 +16,11 @@ spring:
       properties:
         spring.json.add.type.headers: false
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
-  instance:
-    prefer-ip-address: ${EUREKA_INSTANCE_PREFER_IP_ADDRESS:false}
+links-service:
+  uri: ${LINKS_SERVICE_URI:http://links-service:8081}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

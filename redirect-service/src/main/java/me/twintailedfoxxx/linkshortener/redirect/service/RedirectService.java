@@ -1,6 +1,7 @@
 package me.twintailedfoxxx.linkshortener.redirect.service;
 
 import lombok.extern.log4j.Log4j2;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
@@ -15,9 +16,12 @@ public class RedirectService {
     private final StringRedisTemplate redisTemplate;
     private final RestClient restClient;
 
-    public RedirectService(StringRedisTemplate stringRedisTemplate, RestClient.Builder restClientBuilder) {
+    public RedirectService(
+            StringRedisTemplate stringRedisTemplate,
+            RestClient.Builder restClientBuilder,
+            @Value("${links-service.uri:http://links-service:8081}") String linksServiceUri) {
         this.redisTemplate = stringRedisTemplate;
-        this.restClient = restClientBuilder.build();
+        this.restClient = restClientBuilder.baseUrl(linksServiceUri).build();
     }
 
     public Optional<String> resolve(String code) {
@@ -37,7 +41,7 @@ public class RedirectService {
         String longUrl;
         try {
             longUrl = restClient.get()
-                    .uri("http://links-service/internal/links/{code}", code)
+                    .uri("/internal/links/{code}", code)
                     .retrieve()
                     .body(String.class);
 

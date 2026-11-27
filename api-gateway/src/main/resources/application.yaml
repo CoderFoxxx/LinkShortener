@@ -10,20 +10,21 @@ spring:
         webmvc:
           routes:
             - id: links-service
-              uri: lb://links-service
+              uri: ${LINKS_SERVICE_URI:http://links-service:8081}
               predicates:
                 - Path=/shorten,/api/links/**
             - id: analytics-service
-              uri: lb://analytics-service
+              uri: ${ANALYTICS_SERVICE_URI:http://analytics-service:8083}
               predicates:
                 - Path=/api/analytics/**
             - id: redirect-service
-              uri: lb://redirect-service
+              uri: ${REDIRECT_SERVICE_URI:http://redirect-service:8082}
               predicates:
                 - Method=GET
                 - Path=/{code:[A-Za-z0-9]+}
 
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
