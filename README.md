@@ -1,6 +1,6 @@
 # LinkShortener
 
-A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway & Eureka**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **ClickHouse**, featuring a minimalist light/dark web interface and an analytics dashboard.
+A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **ClickHouse**, featuring a minimalist light/dark web interface, an analytics dashboard, and Kubernetes manifests.
 
 ## Features
 
@@ -14,8 +14,7 @@ A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway
 
 ```mermaid
 flowchart LR
-    Client["Browser / Client"] -->|"Port 8080"| GW["api-gateway (Gateway WebMVC + UI)"]
-    Eureka["discovery-server (Eureka :8761)"]
+    Client["Browser / Client"] -->|"Port 80 / 8080"| GW["api-gateway (Gateway WebMVC + UI)"]
 
     GW -->|"POST /shorten"| Links["links-service (:8081)"]
     GW -->|"GET /{code}"| Redirect["redirect-service (:8082)"]
@@ -36,32 +35,40 @@ flowchart LR
 
 | Service | Port | Responsibility |
 | :--- | :--- | :--- |
-| `discovery-server` | `8761` | Eureka service registry |
-| `api-gateway` | `8080` | Routing, load balancing, and static UI (`index.html`, `dashboard.html`) |
+| `api-gateway` | `8080` | Routing and static UI (`index.html`, `dashboard.html`) |
 | `links-service` | `8081` | URL validation, Base62 `SecureRandom` code generation, PostgreSQL persistence, Flyway migrations |
 | `redirect-service` | `8082` | Cache-aside `302` redirects and async Kafka `ClickEvent` publishing |
 | `analytics-service` | `8083` | Kafka consumer, User-Agent/referrer enrichment, ClickHouse storage and query API |
 
 ## Tech Stack
 
-- **Backend:** Java 17, Spring Boot 4.2, Spring Cloud 2026.0 (Gateway Server WebMVC, Netflix Eureka, LoadBalancer)
+- **Backend:** Java 17, Spring Boot 4.2, Spring Cloud 2026.0 (Gateway Server WebMVC), Spring Boot Actuator
 - **Data & Messaging:** PostgreSQL 17 (Flyway), Redis, Apache Kafka (KRaft), ClickHouse (`clickhouse-jdbc`)
 - **Frontend:** Vanilla HTML/CSS/JS + Chart.js (`api-gateway/src/main/resources/static/`)
-- **Infrastructure:** Docker & Docker Compose (`compose.yaml`)
+- **Orchestration:** Kubernetes (`k8s/`) & Docker Compose (`compose.yaml`)
+
+## Running on Kubernetes
+
+1. Build the service images:
+   ```bash
+   docker compose build
+   ```
+   *(For Minikube, load the images into the cluster with `minikube image load`.)*
+
+2. Deploy with Kustomize:
+   ```bash
+   kubectl apply -k k8s/
+   kubectl get pods -n linkshortener
+   ```
 
 ## Running with Docker Compose
 
-### Prerequisites
-- Docker & Docker Compose
-
-### Start the Full Stack
 ```bash
 docker compose up -d --build
 ```
 
 - **Shortener UI:** `http://localhost:8080`
 - **Analytics Dashboard:** `http://localhost:8080/dashboard.html`
-- **Eureka Dashboard:** `http://localhost:8761`
 
 ### Run Unit & Controller Tests
 ```bash
