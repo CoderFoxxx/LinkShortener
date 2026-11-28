@@ -24,14 +24,14 @@ public class RedirectService {
         this.restClient = restClientBuilder.baseUrl(linksServiceUri).build();
     }
 
-    public Optional<String> resolve(String code) {
+    public Optional<ResolveResult> resolve(String code) {
         String key = "link:" + code;
 
         if (redisTemplate != null) {
             try {
                 String cached = redisTemplate.opsForValue().get(key);
                 if (cached != null) {
-                    return Optional.of(cached);
+                    return Optional.of(new ResolveResult(cached, true));
                 }
             } catch (Exception ex) {
                 log.warn("Failed to get from Redis: {}. Falling back to links-service", ex.getMessage(), ex);
@@ -56,6 +56,8 @@ public class RedirectService {
             return Optional.empty();
         }
 
-        return Optional.ofNullable(longUrl);
+        return Optional.ofNullable(longUrl).map(url -> new ResolveResult(url, false));
     }
+
+    public record ResolveResult(String longUrl, boolean cacheHit) {}
 }

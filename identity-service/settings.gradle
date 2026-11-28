@@ -1,0 +1,6 @@
+pluginManagement {
+    plugins {
+        id "org.jetbrains.kotlin.plugin.lombok" version '2.4.0'
+    }
+}
+rootProject.name = 'identity-service'

@@ -22,6 +22,10 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/{code:[A-Za-z0-9]+}
+            - id: identity-service
+              uri: ${IDENTITY_SERVICE_URI:http://identity-service:8084}
+              predicates:
+                - Path=/api/auth/**
 
 management:
   endpoint:

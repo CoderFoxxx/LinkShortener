@@ -1,14 +1,15 @@
 # LinkShortener
 
-A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **ClickHouse**, featuring a minimalist light/dark web interface, an analytics dashboard, and Kubernetes manifests.
+A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **ClickHouse**, featuring a minimalist light/dark web interface, JWT authentication, an analytics dashboard, and Kubernetes manifests.
 
 ## Features
 
 - **Minimalist Web UI (`/`):** Centered paste-to-shorten input that animates into the generated short link with one-click copy and a light/dark theme toggle.
+- **Authentication UI (`/auth.html`):** Sign in / sign up flow backed by `identity-service` issuing JWT access and refresh tokens.
 - **URL Validation:** Client- and server-side checks (`http://`/`https://` scheme, valid syntax, host presence) with clear error feedback.
 - **High-Speed Redirects:** `redirect-service` checks Redis first for sub-millisecond lookups, falling back to `links-service` (`/internal/links/{code}`) on cache miss and repopulating Redis.
-- **Async Click Analytics:** Every `302` redirect publishes a `ClickEvent` (code, timestamp, referrer, user-agent, SHA-256 IP hash) to Kafka without blocking redirects.
-- **Analytics Dashboard (`/dashboard.html`):** Aggregates total clicks, unique visitors, 7-day time-series charts, top referrers, devices, and browsers powered by ClickHouse (`MergeTree`).
+- **Async Click Analytics:** Every `302` redirect publishes a `ClickEvent` (code, timestamp, referrer, user-agent, language, country, UTM params, cache hit, latency, SHA-256 IP hash) to Kafka without blocking redirects.
+- **Analytics Dashboard (`/dashboard.html`):** Top Links leaderboard, paginated All Links table, `24h`/`7d`/`30d`/`90d` time-series charts, peak hours, bot filtering, and 8 breakdown dimensions powered by ClickHouse (`MergeTree`).
 
 ## Architecture
 
@@ -16,12 +17,15 @@ A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway
 flowchart LR
     Client["Browser / Client"] -->|"Port 80 / 8080"| GW["api-gateway (Gateway WebMVC + UI)"]
 
-    GW -->|"POST /shorten"| Links["links-service (:8081)"]
+    GW -->|"POST /shorten, /api/links"| Links["links-service (:8081)"]
     GW -->|"GET /{code}"| Redirect["redirect-service (:8082)"]
     GW -->|"GET /api/analytics/**"| Analytics["analytics-service (:8083)"]
+    GW -->|"POST /api/auth/**"| Identity["identity-service (:8084)"]
 
-    Links --> Postgres[("PostgreSQL 17")]
+    Links --> Postgres[("PostgreSQL 17 (links)")]
     Links -->|"Write-through"| Redis[("Redis Cache")]
+
+    Identity --> IdentityDB[("PostgreSQL 17 (identity)")]
 
     Redirect -->|"Fast lookup"| Redis
     Redirect -.->|"Cache miss"| Links
@@ -35,14 +39,15 @@ flowchart LR
 
 | Service | Port | Responsibility |
 | :--- | :--- | :--- |
-| `api-gateway` | `8080` | Routing and static UI (`index.html`, `dashboard.html`) |
-| `links-service` | `8081` | URL validation, Base62 `SecureRandom` code generation, PostgreSQL persistence, Flyway migrations |
+| `api-gateway` | `8080` | Routing and static UI (`index.html`, `dashboard.html`, `auth.html`) |
+| `links-service` | `8081` | URL validation, Base62 `SecureRandom` code generation, paginated link listing, PostgreSQL + Flyway |
 | `redirect-service` | `8082` | Cache-aside `302` redirects and async Kafka `ClickEvent` publishing |
-| `analytics-service` | `8083` | Kafka consumer, User-Agent/referrer enrichment, ClickHouse storage and query API |
+| `analytics-service` | `8083` | Kafka consumer, User-Agent/UTM/header enrichment, ClickHouse storage and query API |
+| `identity-service` | `8084` | User registration, login, BCrypt password hashing, JWT access/refresh token issuance & rotation |
 
 ## Tech Stack
 
-- **Backend:** Java 17, Spring Boot 4.2, Spring Cloud 2026.0 (Gateway Server WebMVC), Spring Boot Actuator
+- **Backend:** Java 17, Spring Boot 4.2, Spring Cloud 2026.0 (Gateway Server WebMVC), Spring Security, Spring Boot Actuator, JJWT
 - **Data & Messaging:** PostgreSQL 17 (Flyway), Redis, Apache Kafka (KRaft), ClickHouse (`clickhouse-jdbc`)
 - **Frontend:** Vanilla HTML/CSS/JS + Chart.js (`api-gateway/src/main/resources/static/`)
 - **Orchestration:** Kubernetes (`k8s/`) & Docker Compose (`compose.yaml`)
@@ -69,6 +74,7 @@ docker compose up -d --build
 
 - **Shortener UI:** `http://localhost:8080`
 - **Analytics Dashboard:** `http://localhost:8080/dashboard.html`
+- **Sign In / Sign Up:** `http://localhost:8080/auth.html`
 
 ### Run Unit & Controller Tests
 ```bash
@@ -81,7 +87,13 @@ cd ../analytics-service && ./gradlew test
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `POST` | `/shorten` | Form param `longUrl` → returns `201 Created` with the 8-char code (or `400 Bad Request` with reason) |
+| `GET` | `/api/links?page=0&size=10` | Returns paginated list of created links |
 | `GET` | `/{code}` | Redirects (`302 Found`) to the original URL, or `404 Not Found` |
-| `GET` | `/api/analytics/{code}/summary` | Returns `{ code, totalClicks, uniqueVisitors, last24hClicks }` |
-| `GET` | `/api/analytics/{code}/timeseries?days=7` | Returns daily click counts for the last `days` days |
-| `GET` | `/api/analytics/{code}/breakdown` | Returns top referrers, device types, and browsers |
+| `POST` | `/api/auth/register` | Registers a user and returns `{ accessToken, refreshToken }` |
+| `POST` | `/api/auth/login` | Authenticates a user and returns `{ accessToken, refreshToken }` |
+| `POST` | `/api/auth/refresh` | Rotates a refresh token and returns `{ token, refreshToken }` |
+| `GET` | `/api/analytics/top` | Returns top clicked links |
+| `GET` | `/api/analytics/{code}/summary` | Returns total/unique/24h clicks, trend %, human vs bot, cache hit rate, latency |
+| `GET` | `/api/analytics/{code}/timeseries?range=7d` | Returns hourly (`24h`) or daily (`7d`/`30d`/`90d`) click counts |
+| `GET` | `/api/analytics/{code}/hourly` | Returns 0–23h peak hours distribution |
+| `GET` | `/api/analytics/{code}/breakdown` | Returns referrers, devices, browsers, OS, languages, countries, and UTM tags |

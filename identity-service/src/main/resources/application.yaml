@@ -1,0 +1,26 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  application:
+    name: identity-service
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5434/identity}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:Q5h4oi5c!X70}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+jwt:
+  secret: ${JWT_SECRET:xdrMaUv9H9XZxvQ860zZpTiBvMBAic6y5utkEMNm00PpKLw2LN0dfd1F2uQTmkv6}
+  expiration: ${JWT_EXPIRATION:86400000}
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -5,6 +5,9 @@ import me.twintailedfoxxx.linkshortener.links.repository.LinkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +39,12 @@ public class LinkShorteningService {
 
     public Optional<String> findLongUrlByCode(String code) {
         return linkRepository.findByCode(code).map(Link::getLongUrl);
+    }
+
+    public Page<Link> findAllLinks(int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.max(1, Math.min(size, 100));
+        return linkRepository.findAll(PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt")));
     }
 
     private Link shorten(String longUrl, long ttl) {

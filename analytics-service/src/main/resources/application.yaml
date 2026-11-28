@@ -6,7 +6,7 @@ spring:
     name: analytics-service
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:clickhouse://localhost:8123/analytics}
+    url: ${SPRING_DATASOURCE_URL:jdbc:clickhouse://localhost:8123/analytics?compress=0}
     username: ${SPRING_DATASOURCE_USERNAME:default}
     password: ${SPRING_DATASOURCE_PASSWORD:Q5h4oi5c!X70}
     driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
@@ -21,11 +21,7 @@ spring:
       group-id: analytics-service
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.value.default.type: me.twintailedfoxxx.linkshortener.analytics.event.ClickEvent
-        spring.json.use.type.headers: false
-        spring.json.trusted.packages: "*"
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
 management:
   endpoint:

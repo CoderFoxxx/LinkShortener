@@ -1,6 +1,12 @@
+pluginManagement {
+    plugins {
+        id 'org.jetbrains.kotlin.jvm' version '2.4.0'
+    }
+}
 rootProject.name = 'LinkShortener'
 
 include 'api-gateway'
 include 'links-service'
 include 'redirect-service'
 include 'analytics-service'
+include 'identity-service'

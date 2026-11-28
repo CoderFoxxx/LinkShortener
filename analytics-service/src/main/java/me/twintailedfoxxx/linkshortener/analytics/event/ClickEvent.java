@@ -7,6 +7,13 @@ public record ClickEvent(
         Instant clickedAt,
         String referrer,
         String userAgent,
-        String ipHash
+        String ipHash,
+        String language,
+        String country,
+        String utmSource,
+        String utmMedium,
+        String utmCampaign,
+        Boolean cacheHit,
+        Long latencyMs
 ) {
 }

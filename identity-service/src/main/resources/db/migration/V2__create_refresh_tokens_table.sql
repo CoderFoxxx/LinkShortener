@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS refresh_tokens(
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(32) NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    expires_in TIMESTAMP WITH TIME ZONE NOT NULL
+);

@@ -14,4 +14,4 @@ data:
   LINKS_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/linkshortener"
   CLICKHOUSE_DB: "analytics"
   CLICKHOUSE_USER: "default"
-  ANALYTICS_DATASOURCE_URL: "jdbc:clickhouse://clickhouse:8123/analytics"
+  ANALYTICS_DATASOURCE_URL: "jdbc:clickhouse://clickhouse:8123/analytics?compress=0"

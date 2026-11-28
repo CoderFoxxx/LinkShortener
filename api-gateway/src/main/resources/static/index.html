@@ -270,9 +270,35 @@
             60% { transform: translateX(-4px); }
             80% { transform: translateX(4px); }
         }
+
+        .top-nav {
+            position: fixed;
+            top: 24px;
+            left: 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .dash-link {
+            color: var(--muted);
+            text-decoration: none;
+            font-size: 14px;
+            background: none;
+            border: none;
+            font-family: inherit;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+        .dash-link:hover { color: var(--text); }
     </style>
 </head>
 <body>
+    <nav class="top-nav">
+        <a class="dash-link" href="/dashboard.html">Dashboard &rarr;</a>
+        <a class="dash-link" id="authLink" href="/auth.html">Sign In</a>
+        <span class="dash-link" id="userBadge" hidden style="cursor:default;"></span>
+        <button class="dash-link" id="logoutBtn" type="button" hidden>Sign Out</button>
+    </nav>
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">
         <svg class="icon-moon" viewBox="0 0 24 24">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
@@ -318,6 +344,30 @@
         const feedback = document.getElementById('feedback');
 
         let isSubmitting = false;
+
+        function renderAuthNav() {
+            const username = localStorage.getItem('username');
+            const token = localStorage.getItem('accessToken');
+            const authLink = document.getElementById('authLink');
+            const userBadge = document.getElementById('userBadge');
+            const logoutBtn = document.getElementById('logoutBtn');
+            const loggedIn = Boolean(username && token);
+            authLink.hidden = loggedIn;
+            userBadge.hidden = !loggedIn;
+            logoutBtn.hidden = !loggedIn;
+            if (loggedIn) {
+                userBadge.textContent = `@${username}`;
+            }
+        }
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            localStorage.removeItem('username');
+            renderAuthNav();
+        });
+
+        renderAuthNav();
 
         themeToggle.addEventListener('click', () => {
             const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
@@ -395,9 +445,14 @@
             fieldShell.classList.add('is-loading');
 
             try {
+                const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+                const token = localStorage.getItem('accessToken');
+                if (token) {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
                 const response = await fetch('/shorten', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    headers,
                     body: new URLSearchParams({ longUrl: trimmed })
                 });
 

@@ -31,23 +31,40 @@ public class RedirectController {
 
     @GetMapping("/{code:[A-Za-z0-9]+}")
     public ResponseEntity<Void> redirect(@PathVariable("code") String code, HttpServletRequest request) {
-        Optional<String> resolved = redirectService.resolve(code);
+        long startNanos = System.nanoTime();
+        Optional<RedirectService.ResolveResult> resolved = redirectService.resolve(code);
+        long latencyMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
+
         if (resolved.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
+        RedirectService.ResolveResult result = resolved.get();
         ClickEvent event = new ClickEvent(
                 code,
                 Instant.now(),
                 request.getHeader(HttpHeaders.REFERER),
                 request.getHeader(HttpHeaders.USER_AGENT),
-                hashIp(extractClientIp(request))
+                hashIp(extractClientIp(request)),
+                request.getHeader(HttpHeaders.ACCEPT_LANGUAGE),
+                firstNonBlank(request.getHeader("CF-IPCountry"), request.getHeader("X-Country-Code")),
+                request.getParameter("utm_source"),
+                request.getParameter("utm_medium"),
+                request.getParameter("utm_campaign"),
+                result.cacheHit(),
+                latencyMs
         );
         clickEventProducer.publish(event);
 
         return ResponseEntity.status(HttpStatus.FOUND)
-                .location(URI.create(resolved.get()))
+                .location(URI.create(result.longUrl()))
                 .build();
+    }
+
+    private String firstNonBlank(String a, String b) {
+        if (a != null && !a.isBlank()) return a.trim();
+        if (b != null && !b.isBlank()) return b.trim();
+        return null;
     }
 
     private String extractClientIp(HttpServletRequest request) {

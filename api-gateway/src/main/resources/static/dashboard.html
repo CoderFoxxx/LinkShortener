@@ -16,6 +16,7 @@
         :root {
             --bg: #fafafa;
             --surface: #ffffff;
+            --surface-hover: #f4f4f5;
             --text: #111111;
             --muted: #737373;
             --border: #e5e5e5;
@@ -25,12 +26,14 @@
             --btn-text: #ffffff;
             --btn-hover: #2a2a2a;
             --error: #dc2626;
+            --success: #16a34a;
             --accent: #2563eb;
         }
 
         [data-theme="dark"] {
             --bg: #0b0b0c;
             --surface: #141416;
+            --surface-hover: #1c1c20;
             --text: #f5f5f5;
             --muted: #8e8e93;
             --border: #262629;
@@ -40,6 +43,7 @@
             --btn-text: #0b0b0c;
             --btn-hover: #dcdcdc;
             --error: #f87171;
+            --success: #4ade80;
             --accent: #60a5fa;
         }
 
@@ -51,28 +55,31 @@
             color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
             transition: background-color 0.25s ease, color 0.25s ease;
-            padding: 32px 24px 64px;
+            padding: 28px 24px 64px;
         }
 
-        .container {
-            max-width: 880px;
-            margin: 0 auto;
-        }
+        .container { max-width: 980px; margin: 0 auto; }
 
         header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 28px;
+            margin-bottom: 24px;
+            gap: 12px;
         }
+
+        .nav-left { display: flex; align-items: center; gap: 14px; }
 
         .back-link {
             color: var(--muted);
             text-decoration: none;
             font-size: 14px;
+            cursor: pointer;
+            background: none;
+            border: none;
+            font-family: inherit;
             transition: color 0.2s ease;
         }
-
         .back-link:hover { color: var(--text); }
 
         .theme-toggle {
@@ -85,6 +92,7 @@
             display: grid;
             place-items: center;
             cursor: pointer;
+            flex-shrink: 0;
         }
 
         .theme-toggle svg {
@@ -100,15 +108,11 @@
         [data-theme="light"] .icon-sun { display: none; }
         [data-theme="dark"] .icon-moon { display: none; }
 
-        .lookup-bar {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 24px;
-        }
+        .lookup-bar { display: flex; gap: 10px; margin-bottom: 24px; }
 
         .lookup-bar input {
             flex: 1;
-            height: 48px;
+            height: 46px;
             padding: 0 16px;
             border-radius: 12px;
             border: 1.5px solid var(--border);
@@ -117,12 +121,11 @@
             font-size: 15px;
             outline: none;
         }
-
         .lookup-bar input:focus { border-color: var(--border-focus); }
 
-        .lookup-bar button {
-            height: 48px;
-            padding: 0 20px;
+        .btn {
+            height: 46px;
+            padding: 0 18px;
             border: none;
             border-radius: 12px;
             background: var(--btn-bg);
@@ -131,22 +134,26 @@
             font-weight: 500;
             cursor: pointer;
         }
-
-        .lookup-bar button:hover { background: var(--btn-hover); }
-
-        .error {
-            color: var(--error);
-            font-size: 14px;
-            margin-bottom: 16px;
-            min-height: 20px;
+        .btn:hover { background: var(--btn-hover); }
+        .btn-sm {
+            height: 34px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .btn-sm:hover:not(:disabled) { background: var(--surface-hover); }
+        .btn-sm:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-sm.active {
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            border-color: var(--btn-bg);
         }
 
-        .kpis {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 14px;
-            margin-bottom: 20px;
-        }
+        .error { color: var(--error); font-size: 14px; margin-bottom: 14px; min-height: 18px; }
 
         .card {
             background: var(--surface);
@@ -154,205 +161,555 @@
             border-radius: 14px;
             padding: 18px 20px;
             box-shadow: var(--shadow);
+            margin-bottom: 18px;
         }
 
-        .kpi-label {
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            gap: 10px;
+        }
+
+        .card-title { font-size: 15px; font-weight: 600; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th {
+            text-align: left;
+            color: var(--muted);
+            font-weight: 500;
+            font-size: 12.5px;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        tr:last-child td { border-bottom: none; }
+        tbody tr.clickable { cursor: pointer; transition: background-color 0.15s ease; }
+        tbody tr.clickable:hover { background: var(--surface-hover); }
+
+        .code-pill {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 600;
+            color: var(--accent);
+        }
+        .url-cell {
+            max-width: 380px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--muted);
+        }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 12px;
             font-size: 13px;
             color: var(--muted);
-            margin-bottom: 6px;
         }
 
-        .kpi-value {
-            font-size: 28px;
-            font-weight: 600;
-            font-variant-numeric: tabular-nums;
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .toolbar-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+        .toggle-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--muted);
+            cursor: pointer;
+            user-select: none;
         }
 
-        .chart-card {
-            margin-bottom: 20px;
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
         }
+        .kpis .card { margin-bottom: 0; }
+        .kpi-label { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+        .kpi-value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .kpi-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+        .trend-up { color: var(--success); font-weight: 600; }
+        .trend-down { color: var(--error); font-weight: 600; }
 
-        .card-title {
-            font-size: 14px;
-            font-weight: 600;
-            margin-bottom: 14px;
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
         }
+        .charts-grid .card { margin-bottom: 0; }
 
         .breakdowns {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 14px;
         }
+        .breakdowns .card { margin-bottom: 0; }
 
         .list-item {
             display: flex;
             justify-content: space-between;
-            font-size: 14px;
-            padding: 7px 0;
+            font-size: 13.5px;
+            padding: 6px 0;
             border-bottom: 1px solid var(--border);
+            gap: 8px;
         }
-
+        .list-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .list-item:last-child { border-bottom: none; }
-        .empty { color: var(--muted); font-size: 13.5px; }
+        .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <header>
-            <a class="back-link" href="/">&larr; Shorten another link</a>
-            <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">
-                <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-                <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
-            </button>
-        </header>
+<div class="container">
+    <header>
+        <div class="nav-left">
+            <a class="back-link" href="/">&larr; Shortener</a>
+            <button class="back-link" id="backToAllBtn" type="button" hidden>&larr; All Links</button>
+        </div>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle theme">
+            <svg class="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+        </button>
+    </header>
 
-        <form class="lookup-bar" id="lookupForm">
-            <input id="codeInput" type="text" placeholder="Enter short code (e.g. AbCd1234)" autocomplete="off" />
-            <button type="submit">View Analytics</button>
-        </form>
+    <form class="lookup-bar" id="lookupForm">
+        <input id="codeInput" type="text" placeholder="Search by short code (e.g. AbCd1234)" autocomplete="off" />
+        <button class="btn" type="submit">View Analytics</button>
+    </form>
 
-        <p class="error" id="errorMsg"></p>
+    <p class="error" id="errorMsg"></p>
 
-        <section id="results" hidden>
-            <div class="kpis">
-                <div class="card">
-                    <div class="kpi-label">Total Clicks</div>
-                    <div class="kpi-value" id="totalClicks">0</div>
-                </div>
-                <div class="card">
-                    <div class="kpi-label">Unique Visitors</div>
-                    <div class="kpi-value" id="uniqueVisitors">0</div>
-                </div>
-                <div class="card">
-                    <div class="kpi-label">Last 24 Hours</div>
-                    <div class="kpi-value" id="last24hClicks">0</div>
-                </div>
+    <!-- HOME VIEW: Top Links + All Links -->
+    <section id="homeView">
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Top Links</span>
+                <button class="btn-sm" id="refreshHomeBtn" type="button">Refresh</button>
             </div>
+            <div id="topLinksContainer"></div>
+        </div>
 
-            <div class="card chart-card">
-                <div class="card-title">Clicks (Last 7 Days)</div>
-                <canvas id="clicksChart" height="100"></canvas>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">All Links</span>
+                <span id="allLinksTotal" style="font-size:12.5px;color:var(--muted);"></span>
             </div>
-
-            <div class="breakdowns">
-                <div class="card">
-                    <div class="card-title">Top Referrers</div>
-                    <div id="referrersList"></div>
-                </div>
-                <div class="card">
-                    <div class="card-title">Devices</div>
-                    <div id="devicesList"></div>
-                </div>
-                <div class="card">
-                    <div class="card-title">Browsers</div>
-                    <div id="browsersList"></div>
-                </div>
+            <div id="allLinksContainer"></div>
+            <div class="pagination" id="paginationBar" hidden>
+                <button class="btn-sm" id="prevPageBtn" type="button">Previous</button>
+                <span id="pageInfo"></span>
+                <button class="btn-sm" id="nextPageBtn" type="button">Next</button>
             </div>
-        </section>
-    </div>
+        </div>
+    </section>
 
-    <script>
-        const themeToggle = document.getElementById('themeToggle');
-        const lookupForm = document.getElementById('lookupForm');
-        const codeInput = document.getElementById('codeInput');
-        const errorMsg = document.getElementById('errorMsg');
-        const results = document.getElementById('results');
-        let chartInstance = null;
+    <!-- DETAIL VIEW: Per-Link Analytics -->
+    <section id="detailView" hidden>
+        <div class="toolbar">
+            <div class="toolbar-group">
+                <span style="font-size:18px;font-weight:600;">Analytics for <a id="detailCodeLink" class="code-pill" href="#" target="_blank" rel="noopener noreferrer"></a></span>
+            </div>
+            <div class="toolbar-group">
+                <button class="btn-sm range-btn" data-range="24h" type="button">24h</button>
+                <button class="btn-sm range-btn active" data-range="7d" type="button">7d</button>
+                <button class="btn-sm range-btn" data-range="30d" type="button">30d</button>
+                <button class="btn-sm range-btn" data-range="90d" type="button">90d</button>
+                <label class="toggle-label"><input type="checkbox" id="excludeBotsToggle" /> Exclude bots</label>
+                <label class="toggle-label"><input type="checkbox" id="liveToggle" /> Live (10s)</label>
+            </div>
+        </div>
 
-        themeToggle.addEventListener('click', () => {
-            const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-theme', next);
-            localStorage.setItem('theme', next);
-        });
+        <div class="kpis">
+            <div class="card">
+                <div class="kpi-label">Total Clicks</div>
+                <div class="kpi-value" id="totalClicks">0</div>
+                <div class="kpi-sub" id="humanBotSub"></div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Unique Visitors</div>
+                <div class="kpi-value" id="uniqueVisitors">0</div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Last 24 Hours</div>
+                <div class="kpi-value" id="last24hClicks">0</div>
+                <div class="kpi-sub" id="trendSub"></div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Cache Hit &amp; Latency</div>
+                <div class="kpi-value" id="cacheHitRate">0%</div>
+                <div class="kpi-sub" id="latencySub"></div>
+            </div>
+            <div class="card">
+                <div class="kpi-label">Activity Window</div>
+                <div class="kpi-sub" id="firstClickedSub" style="margin-top:6px;">First: —</div>
+                <div class="kpi-sub" id="lastClickedSub">Last: —</div>
+            </div>
+        </div>
 
-        function renderList(containerId, items) {
-            const el = document.getElementById(containerId);
-            if (!items || items.length === 0) {
-                el.innerHTML = '<p class="empty">No data yet</p>';
+        <div class="charts-grid">
+            <div class="card">
+                <div class="card-header"><span class="card-title" id="tsTitle">Clicks Over Time</span></div>
+                <canvas id="clicksChart" height="140"></canvas>
+            </div>
+            <div class="card">
+                <div class="card-header"><span class="card-title">Peak Hours (UTC)</span></div>
+                <canvas id="hourlyChart" height="140"></canvas>
+            </div>
+        </div>
+
+        <div class="breakdowns">
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">Top Referrers</div><div id="referrersList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">Devices</div><div id="devicesList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">Browsers</div><div id="browsersList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">Operating Systems</div><div id="osList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">Languages</div><div id="languagesList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">Countries</div><div id="countriesList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">UTM Sources</div><div id="utmSourcesList"></div></div>
+            <div class="card"><div class="card-title" style="margin-bottom:10px;">UTM Campaigns</div><div id="utmCampaignsList"></div></div>
+        </div>
+    </section>
+</div>
+
+<script>
+    const themeToggle = document.getElementById('themeToggle');
+    const backToAllBtn = document.getElementById('backToAllBtn');
+    const lookupForm = document.getElementById('lookupForm');
+    const codeInput = document.getElementById('codeInput');
+    const errorMsg = document.getElementById('errorMsg');
+    const homeView = document.getElementById('homeView');
+    const detailView = document.getElementById('detailView');
+    const excludeBotsToggle = document.getElementById('excludeBotsToggle');
+    const liveToggle = document.getElementById('liveToggle');
+
+    let currentCode = null;
+    let currentRange = '7d';
+    let currentPage = 0;
+    const pageSize = 10;
+    let liveTimer = null;
+    let clicksChart = null;
+    let hourlyChart = null;
+
+    themeToggle.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('theme', next);
+    });
+
+    function formatTime(iso) {
+        if (!iso) return '—';
+        return new Date(iso).toLocaleString();
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str ?? '';
+        return div.innerHTML;
+    }
+
+    async function loadHome() {
+        homeView.hidden = false;
+        detailView.hidden = true;
+        backToAllBtn.hidden = true;
+        currentCode = null;
+        stopLive();
+        errorMsg.textContent = '';
+
+        await Promise.all([loadTopLinks(), loadAllLinks(currentPage)]);
+    }
+
+    async function loadTopLinks() {
+        const container = document.getElementById('topLinksContainer');
+        try {
+            const res = await fetch('/api/analytics/top?limit=10');
+            if (!res.ok) throw new Error();
+            const items = await res.json();
+            if (!items.length) {
+                container.innerHTML = '<p class="empty">No clicks recorded yet.</p>';
                 return;
             }
-            el.innerHTML = items.map(item =>
-                `<div class="list-item"><span>${item.label}</span><strong>${item.count}</strong></div>`
-            ).join('');
-        }
-
-        function renderChart(points) {
-            const ctx = document.getElementById('clicksChart').getContext('2d');
-            if (chartInstance) chartInstance.destroy();
-            chartInstance = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: points.map(p => p.date),
-                    datasets: [{
-                        label: 'Clicks',
-                        data: points.map(p => p.clicks),
-                        borderColor: '#2563eb',
-                        backgroundColor: 'rgba(37, 99, 235, 0.12)',
-                        fill: true,
-                        tension: 0.3
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
-                }
+            container.innerHTML = `
+                <table>
+                    <thead><tr><th>Code</th><th class="num">Total Clicks</th><th class="num">Unique Visitors</th><th class="num">Last Clicked</th></tr></thead>
+                    <tbody>
+                        ${items.map(item => `
+                            <tr class="clickable" data-code="${escapeHtml(item.code)}">
+                                <td><span class="code-pill">${escapeHtml(item.code)}</span></td>
+                                <td class="num">${item.totalClicks}</td>
+                                <td class="num">${item.uniqueVisitors}</td>
+                                <td class="num">${formatTime(item.lastClickedAt)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
+            container.querySelectorAll('tr.clickable').forEach(row => {
+                row.addEventListener('click', () => openCode(row.dataset.code));
             });
+        } catch {
+            container.innerHTML = '<p class="empty">Could not load top links.</p>';
         }
+    }
 
-        async function loadAnalytics(code) {
-            const clean = code.trim();
-            if (!clean) {
-                errorMsg.textContent = 'Please enter a short code.';
-                results.hidden = true;
+    async function loadAllLinks(page) {
+        const container = document.getElementById('allLinksContainer');
+        const paginationBar = document.getElementById('paginationBar');
+        try {
+            const res = await fetch(`/api/links?page=${page}&size=${pageSize}`);
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            document.getElementById('allLinksTotal').textContent = `${data.totalElements} total`;
+
+            if (!data.content.length) {
+                container.innerHTML = '<p class="empty">No links created yet.</p>';
+                paginationBar.hidden = true;
                 return;
             }
-            errorMsg.textContent = '';
 
-            try {
-                const [summaryRes, tsRes, breakdownRes] = await Promise.all([
-                    fetch(`/api/analytics/${encodeURIComponent(clean)}/summary`),
-                    fetch(`/api/analytics/${encodeURIComponent(clean)}/timeseries?days=7`),
-                    fetch(`/api/analytics/${encodeURIComponent(clean)}/breakdown`)
-                ]);
+            container.innerHTML = `
+                <table>
+                    <thead><tr><th>Code</th><th>Destination URL</th><th class="num">Created</th></tr></thead>
+                    <tbody>
+                        ${data.content.map(link => `
+                            <tr class="clickable" data-code="${escapeHtml(link.code)}">
+                                <td><span class="code-pill">${escapeHtml(link.code)}</span></td>
+                                <td class="url-cell" title="${escapeHtml(link.longUrl)}">${escapeHtml(link.longUrl)}</td>
+                                <td class="num">${formatTime(link.createdAt)}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>`;
 
-                if (!summaryRes.ok || !tsRes.ok || !breakdownRes.ok) {
-                    throw new Error('Failed to load analytics');
-                }
+            container.querySelectorAll('tr.clickable').forEach(row => {
+                row.addEventListener('click', () => openCode(row.dataset.code));
+            });
 
-                const [summary, timeseries, breakdown] = await Promise.all([
-                    summaryRes.json(),
-                    tsRes.json(),
-                    breakdownRes.json()
-                ]);
+            currentPage = data.page;
+            const totalPages = Math.max(1, data.totalPages);
+            document.getElementById('pageInfo').textContent = `Page ${currentPage + 1} of ${totalPages}`;
+            document.getElementById('prevPageBtn').disabled = currentPage <= 0;
+            document.getElementById('nextPageBtn').disabled = currentPage >= totalPages - 1;
+            paginationBar.hidden = false;
+        } catch {
+            container.innerHTML = '<p class="empty">Could not load links.</p>';
+            paginationBar.hidden = true;
+        }
+    }
 
-                document.getElementById('totalClicks').textContent = summary.totalClicks;
-                document.getElementById('uniqueVisitors').textContent = summary.uniqueVisitors;
-                document.getElementById('last24hClicks').textContent = summary.last24hClicks;
+    function openCode(code) {
+        const clean = code.trim();
+        if (!clean) return;
+        currentCode = clean;
+        codeInput.value = clean;
+        history.pushState(null, '', `?code=${encodeURIComponent(clean)}`);
+        loadAnalytics(clean);
+    }
 
-                renderChart(timeseries);
-                renderList('referrersList', breakdown.referrers);
-                renderList('devicesList', breakdown.devices);
-                renderList('browsersList', breakdown.browsers);
-                results.hidden = false;
-            } catch {
-                errorMsg.textContent = 'Could not load analytics for that code.';
-                results.hidden = true;
+    function renderList(containerId, items) {
+        const el = document.getElementById(containerId);
+        if (!items || !items.length) {
+            el.innerHTML = '<p class="empty">No data yet</p>';
+            return;
+        }
+        el.innerHTML = items.map(item =>
+            `<div class="list-item"><span title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span><strong>${item.count}</strong></div>`
+        ).join('');
+    }
+
+    function renderLineChart(points) {
+        const ctx = document.getElementById('clicksChart').getContext('2d');
+        if (clicksChart) clicksChart.destroy();
+        clicksChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: points.map(p => p.date),
+                datasets: [{
+                    label: 'Clicks',
+                    data: points.map(p => p.clicks),
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
             }
-        }
-
-        lookupForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const code = codeInput.value.trim();
-            history.replaceState(null, '', `?code=${encodeURIComponent(code)}`);
-            loadAnalytics(code);
         });
+    }
 
-        const initialCode = new URLSearchParams(window.location.search).get('code');
-        if (initialCode) {
-            codeInput.value = initialCode;
-            loadAnalytics(initialCode);
+    function renderHourlyChart(points) {
+        const ctx = document.getElementById('hourlyChart').getContext('2d');
+        if (hourlyChart) hourlyChart.destroy();
+        hourlyChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: points.map(p => p.date),
+                datasets: [{
+                    label: 'Clicks',
+                    data: points.map(p => p.clicks),
+                    backgroundColor: 'rgba(37, 99, 235, 0.65)',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+
+    async function loadAnalytics(code) {
+        errorMsg.textContent = '';
+        const excludeBots = excludeBotsToggle.checked;
+        const qs = `excludeBots=${excludeBots}`;
+
+        try {
+            const [summaryRes, tsRes, hourlyRes, breakdownRes] = await Promise.all([
+                fetch(`/api/analytics/${encodeURIComponent(code)}/summary?${qs}`),
+                fetch(`/api/analytics/${encodeURIComponent(code)}/timeseries?range=${currentRange}&${qs}`),
+                fetch(`/api/analytics/${encodeURIComponent(code)}/hourly?${qs}`),
+                fetch(`/api/analytics/${encodeURIComponent(code)}/breakdown?${qs}`)
+            ]);
+
+            if (!summaryRes.ok || !tsRes.ok || !hourlyRes.ok || !breakdownRes.ok) {
+                throw new Error('Failed to load analytics');
+            }
+
+            const [summary, timeseries, hourly, breakdown] = await Promise.all([
+                summaryRes.json(),
+                tsRes.json(),
+                hourlyRes.json(),
+                breakdownRes.json()
+            ]);
+
+            homeView.hidden = true;
+            detailView.hidden = false;
+            backToAllBtn.hidden = false;
+
+            const codeLink = document.getElementById('detailCodeLink');
+            codeLink.textContent = `/${code}`;
+            codeLink.href = `/${code}`;
+
+            document.getElementById('totalClicks').textContent = summary.totalClicks;
+            document.getElementById('humanBotSub').textContent = `${summary.humanClicks} human · ${summary.botClicks} bot`;
+            document.getElementById('uniqueVisitors').textContent = summary.uniqueVisitors;
+            document.getElementById('last24hClicks').textContent = summary.last24hClicks;
+
+            const sign = summary.trendPercent > 0 ? '+' : '';
+            const trendClass = summary.trendPercent >= 0 ? 'trend-up' : 'trend-down';
+            document.getElementById('trendSub').innerHTML = `<span class="${trendClass}">${sign}${summary.trendPercent}%</span> vs prev 24h (${summary.previous24hClicks})`;
+
+            document.getElementById('cacheHitRate').textContent = `${summary.cacheHitRate}%`;
+            document.getElementById('latencySub').textContent = `avg ${summary.avgLatencyMs}ms · p95 ${summary.p95LatencyMs}ms`;
+            document.getElementById('firstClickedSub').textContent = `First: ${formatTime(summary.firstClickedAt)}`;
+            document.getElementById('lastClickedSub').textContent = `Last: ${formatTime(summary.lastClickedAt)}`;
+
+            document.getElementById('tsTitle').textContent = currentRange === '24h' ? 'Clicks (Last 24 Hours)' : `Clicks (Last ${currentRange})`;
+            renderLineChart(timeseries);
+            renderHourlyChart(hourly);
+
+            renderList('referrersList', breakdown.referrers);
+            renderList('devicesList', breakdown.devices);
+            renderList('browsersList', breakdown.browsers);
+            renderList('osList', breakdown.operatingSystems);
+            renderList('languagesList', breakdown.languages);
+            renderList('countriesList', breakdown.countries);
+            renderList('utmSourcesList', breakdown.utmSources);
+            renderList('utmCampaignsList', breakdown.utmCampaigns);
+        } catch {
+            errorMsg.textContent = 'Could not load analytics for that code.';
         }
-    </script>
+    }
+
+    function stopLive() {
+        if (liveTimer) {
+            clearInterval(liveTimer);
+            liveTimer = null;
+        }
+        liveToggle.checked = false;
+    }
+
+    liveToggle.addEventListener('change', () => {
+        if (liveToggle.checked && currentCode) {
+            liveTimer = setInterval(() => loadAnalytics(currentCode), 10000);
+        } else {
+            stopLive();
+        }
+    });
+
+    excludeBotsToggle.addEventListener('change', () => {
+        if (currentCode) loadAnalytics(currentCode);
+    });
+
+    document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentRange = btn.dataset.range;
+            if (currentCode) loadAnalytics(currentCode);
+        });
+    });
+
+    document.getElementById('prevPageBtn').addEventListener('click', () => loadAllLinks(currentPage - 1));
+    document.getElementById('nextPageBtn').addEventListener('click', () => loadAllLinks(currentPage + 1));
+    document.getElementById('refreshHomeBtn').addEventListener('click', loadHome);
+
+    backToAllBtn.addEventListener('click', () => {
+        history.pushState(null, '', '/dashboard.html');
+        codeInput.value = '';
+        loadHome();
+    });
+
+    lookupForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const code = codeInput.value.trim();
+        if (!code) {
+            history.pushState(null, '', '/dashboard.html');
+            loadHome();
+            return;
+        }
+        openCode(code);
+    });
+
+    window.addEventListener('popstate', () => {
+        const code = new URLSearchParams(window.location.search).get('code');
+        if (code) {
+            currentCode = code;
+            codeInput.value = code;
+            loadAnalytics(code);
+        } else {
+            codeInput.value = '';
+            loadHome();
+        }
+    });
+
+    const initialCode = new URLSearchParams(window.location.search).get('code');
+    if (initialCode) {
+        currentCode = initialCode;
+        codeInput.value = initialCode;
+        loadAnalytics(initialCode);
+    } else {
+        loadHome();
+    }
+</script>
 </body>
 </html>
