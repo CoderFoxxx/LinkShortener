@@ -42,6 +42,7 @@ public class RedirectController {
         RedirectService.ResolveResult result = resolved.get();
         ClickEvent event = new ClickEvent(
                 code,
+                result.linkOwner(),
                 Instant.now(),
                 request.getHeader(HttpHeaders.REFERER),
                 request.getHeader(HttpHeaders.USER_AGENT),

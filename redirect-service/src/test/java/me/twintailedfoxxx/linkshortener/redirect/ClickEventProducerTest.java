@@ -27,7 +27,7 @@ class ClickEventProducerTest {
     void publish_sendsEventToKafkaTopic() {
         ClickEventProducer producer = new ClickEventProducer(kafkaTemplate, objectMapper);
         ClickEvent event = new ClickEvent(
-                "AbCd1234", Instant.now(), "https://google.com", "Mozilla/5.0",
+                "AbCd1234", "11111111-1111-1111-1111-111111111111", Instant.now(), "https://google.com", "Mozilla/5.0",
                 "hash", "en-US", "US", "twitter", "social", "launch", true, 3L
         );
         when(kafkaTemplate.send(eq(ClickEventProducer.TOPIC), eq("AbCd1234"), anyString()))
@@ -42,7 +42,7 @@ class ClickEventProducerTest {
     void publish_doesNotThrowWhenKafkaFails() {
         ClickEventProducer producer = new ClickEventProducer(kafkaTemplate, objectMapper);
         ClickEvent event = new ClickEvent(
-                "AbCd1234", Instant.now(), null, null,
+                "AbCd1234", "", Instant.now(), null, null,
                 "", null, null, null, null, null, false, 12L
         );
         when(kafkaTemplate.send(anyString(), anyString(), anyString()))

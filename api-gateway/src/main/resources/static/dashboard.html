@@ -274,6 +274,49 @@
         .list-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .list-item:last-child { border-bottom: none; }
         .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
+
+        .row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+        .btn-danger { color: var(--error); border-color: var(--border); }
+        .btn-danger:hover:not(:disabled) { border-color: var(--error); }
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            display: grid;
+            place-items: center;
+            padding: 20px;
+            z-index: 50;
+        }
+        .modal-backdrop[hidden] { display: none; }
+        .modal-card {
+            width: 100%;
+            max-width: 460px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px;
+            box-shadow: var(--shadow);
+        }
+        .modal-card input {
+            width: 100%;
+            height: 44px;
+            padding: 0 14px;
+            margin: 14px 0 8px;
+            border-radius: 10px;
+            border: 1.5px solid var(--border);
+            background: transparent;
+            color: var(--text);
+            font-size: 14.5px;
+            outline: none;
+        }
+        .modal-card input:focus { border-color: var(--border-focus); }
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 14px;
+        }
     </style>
 </head>
 <body>
@@ -325,6 +368,8 @@
         <div class="toolbar">
             <div class="toolbar-group">
                 <span style="font-size:18px;font-weight:600;">Analytics for <a id="detailCodeLink" class="code-pill" href="#" target="_blank" rel="noopener noreferrer"></a></span>
+                <button class="btn-sm" id="detailEditBtn" type="button">Edit URL</button>
+                <button class="btn-sm btn-danger" id="detailDeleteBtn" type="button">Delete</button>
             </div>
             <div class="toolbar-group">
                 <button class="btn-sm range-btn" data-range="24h" type="button">24h</button>
@@ -387,6 +432,20 @@
     </section>
 </div>
 
+<div class="modal-backdrop" id="editModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+        <div class="card-title" id="editModalTitle">Edit destination URL</div>
+        <form id="editForm">
+            <input id="editUrlInput" type="url" placeholder="https://example.com/..." required />
+            <p class="error" id="editErrorMsg" style="margin-bottom:0;"></p>
+            <div class="modal-actions">
+                <button class="btn-sm" id="cancelEditBtn" type="button">Cancel</button>
+                <button class="btn-sm active" id="saveEditBtn" type="submit">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     const themeToggle = document.getElementById('themeToggle');
     const backToAllBtn = document.getElementById('backToAllBtn');
@@ -423,6 +482,29 @@
         return div.innerHTML;
     }
 
+    function authHeaders() {
+        const token = localStorage.getItem('accessToken');
+        return token ? { 'Authorization': `Bearer ${token}` } : {};
+    }
+
+    async function authFetch(url, options = {}) {
+        const token = localStorage.getItem('accessToken');
+        if (!token) {
+            window.location.href = `/auth.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+            throw new Error('Unauthorized');
+        }
+        const res = await fetch(url, {
+            ...options,
+            headers: { ...authHeaders(), ...(options.headers || {}) }
+        });
+        if (res.status === 401) {
+            localStorage.removeItem('accessToken');
+            window.location.href = `/auth.html?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+            throw new Error('Unauthorized');
+        }
+        return res;
+    }
+
     async function loadHome() {
         homeView.hidden = false;
         detailView.hidden = true;
@@ -437,7 +519,7 @@
     async function loadTopLinks() {
         const container = document.getElementById('topLinksContainer');
         try {
-            const res = await fetch('/api/analytics/top?limit=10');
+            const res = await authFetch('/api/analytics/top?limit=10');
             if (!res.ok) throw new Error();
             const items = await res.json();
             if (!items.length) {
@@ -470,7 +552,7 @@
         const container = document.getElementById('allLinksContainer');
         const paginationBar = document.getElementById('paginationBar');
         try {
-            const res = await fetch(`/api/links?page=${page}&size=${pageSize}`);
+            const res = await authFetch(`/api/links?page=${page}&size=${pageSize}`);
             if (!res.ok) throw new Error();
             const data = await res.json();
             document.getElementById('allLinksTotal').textContent = `${data.totalElements} total`;
@@ -483,13 +565,19 @@
 
             container.innerHTML = `
                 <table>
-                    <thead><tr><th>Code</th><th>Destination URL</th><th class="num">Created</th></tr></thead>
+                    <thead><tr><th>Code</th><th>Destination URL</th><th class="num">Created</th><th class="num">Actions</th></tr></thead>
                     <tbody>
                         ${data.content.map(link => `
                             <tr class="clickable" data-code="${escapeHtml(link.code)}">
                                 <td><span class="code-pill">${escapeHtml(link.code)}</span></td>
                                 <td class="url-cell" title="${escapeHtml(link.longUrl)}">${escapeHtml(link.longUrl)}</td>
                                 <td class="num">${formatTime(link.createdAt)}</td>
+                                <td class="num">
+                                    <div class="row-actions">
+                                        <button class="btn-sm edit-row-btn" type="button" data-code="${escapeHtml(link.code)}" data-url="${escapeHtml(link.longUrl)}">Edit</button>
+                                        <button class="btn-sm btn-danger delete-row-btn" type="button" data-code="${escapeHtml(link.code)}">Delete</button>
+                                    </div>
+                                </td>
                             </tr>
                         `).join('')}
                     </tbody>
@@ -497,6 +585,18 @@
 
             container.querySelectorAll('tr.clickable').forEach(row => {
                 row.addEventListener('click', () => openCode(row.dataset.code));
+            });
+            container.querySelectorAll('.edit-row-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    openEditModal(btn.dataset.code, btn.dataset.url);
+                });
+            });
+            container.querySelectorAll('.delete-row-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteLink(btn.dataset.code, false);
+                });
             });
 
             currentPage = data.page;
@@ -584,11 +684,20 @@
 
         try {
             const [summaryRes, tsRes, hourlyRes, breakdownRes] = await Promise.all([
-                fetch(`/api/analytics/${encodeURIComponent(code)}/summary?${qs}`),
-                fetch(`/api/analytics/${encodeURIComponent(code)}/timeseries?range=${currentRange}&${qs}`),
-                fetch(`/api/analytics/${encodeURIComponent(code)}/hourly?${qs}`),
-                fetch(`/api/analytics/${encodeURIComponent(code)}/breakdown?${qs}`)
+                authFetch(`/api/analytics/${encodeURIComponent(code)}/summary?${qs}`),
+                authFetch(`/api/analytics/${encodeURIComponent(code)}/timeseries?range=${currentRange}&${qs}`),
+                authFetch(`/api/analytics/${encodeURIComponent(code)}/hourly?${qs}`),
+                authFetch(`/api/analytics/${encodeURIComponent(code)}/breakdown?${qs}`)
             ]);
+
+            if (summaryRes.status === 403) {
+                errorMsg.textContent = 'You do not have permission to view analytics for this link.';
+                return;
+            }
+            if (summaryRes.status === 404) {
+                errorMsg.textContent = 'Link not found.';
+                return;
+            }
 
             if (!summaryRes.ok || !tsRes.ok || !hourlyRes.ok || !breakdownRes.ok) {
                 throw new Error('Failed to load analytics');
@@ -700,6 +809,99 @@
             codeInput.value = '';
             loadHome();
         }
+    });
+
+    const editModal = document.getElementById('editModal');
+    const editForm = document.getElementById('editForm');
+    const editUrlInput = document.getElementById('editUrlInput');
+    const editErrorMsg = document.getElementById('editErrorMsg');
+    let editingCode = null;
+
+    function openEditModal(code, currentUrl) {
+        editingCode = code;
+        document.getElementById('editModalTitle').textContent = `Edit /${code}`;
+        editUrlInput.value = currentUrl || '';
+        editErrorMsg.textContent = '';
+        editModal.hidden = false;
+        setTimeout(() => editUrlInput.focus(), 50);
+    }
+
+    function closeEditModal() {
+        editModal.hidden = true;
+        editingCode = null;
+        editErrorMsg.textContent = '';
+    }
+
+    document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+    editModal.addEventListener('click', (e) => {
+        if (e.target === editModal) closeEditModal();
+    });
+
+    editForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!editingCode) return;
+        const newUrl = editUrlInput.value.trim();
+        editErrorMsg.textContent = '';
+
+        try {
+            const res = await authFetch(`/api/links/${encodeURIComponent(editingCode)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ longUrl: newUrl })
+            });
+            if (!res.ok) {
+                const msg = (await res.text()).trim();
+                editErrorMsg.textContent = msg || 'Could not update link.';
+                return;
+            }
+            const updatedCode = editingCode;
+            closeEditModal();
+            if (currentCode === updatedCode) {
+                loadAnalytics(updatedCode);
+            } else {
+                loadAllLinks(currentPage);
+            }
+        } catch {
+            editErrorMsg.textContent = 'Network error while updating link.';
+        }
+    });
+
+    async function deleteLink(code, fromDetail) {
+        if (!confirm(`Delete /${code}? This cannot be undone.`)) return;
+        try {
+            const res = await authFetch(`/api/links/${encodeURIComponent(code)}`, { method: 'DELETE' });
+            if (!res.ok) {
+                errorMsg.textContent = 'Could not delete link.';
+                return;
+            }
+            if (fromDetail) {
+                history.pushState(null, '', '/dashboard.html');
+                codeInput.value = '';
+                loadHome();
+            } else {
+                await Promise.all([loadTopLinks(), loadAllLinks(currentPage)]);
+            }
+        } catch {
+            errorMsg.textContent = 'Network error while deleting link.';
+        }
+    }
+
+    document.getElementById('detailEditBtn').addEventListener('click', async () => {
+        if (!currentCode) return;
+        let currentUrl = '';
+        try {
+            const res = await authFetch(`/api/links?page=0&size=100`);
+            if (res.ok) {
+                const data = await res.json();
+                const match = data.content.find(l => l.code === currentCode);
+                if (match) currentUrl = match.longUrl;
+            }
+        } catch {}
+        openEditModal(currentCode, currentUrl);
+    });
+
+    document.getElementById('detailDeleteBtn').addEventListener('click', () => {
+        if (currentCode) deleteLink(currentCode, true);
     });
 
     const initialCode = new URLSearchParams(window.location.search).get('code');

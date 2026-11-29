@@ -23,6 +23,9 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
 
+links-service:
+  uri: ${LINKS_SERVICE_URI:http://links-service:8081}
+
 management:
   endpoint:
     health:

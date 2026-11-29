@@ -4,6 +4,7 @@ import java.time.Instant;
 
 public record ClickEvent(
         String code,
+        String linkOwner,
         Instant clickedAt,
         String referrer,
         String userAgent,

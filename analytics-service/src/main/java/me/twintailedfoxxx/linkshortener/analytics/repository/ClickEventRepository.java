@@ -9,6 +9,8 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @Repository
@@ -43,6 +45,40 @@ public class ClickEventRepository {
                 """,
                 code, Timestamp.from(clickedAt), referrer, deviceType, browser, os, language, country,
                 utmSource, utmMedium, utmCampaign, cacheHit ? 1 : 0, latencyMs, ipHash
+        );
+    }
+
+    public List<TopLinkItem> findTopLinksForCodes(List<String> codes, int limit) {
+        if (codes == null || codes.isEmpty()) {
+            return List.of();
+        }
+        String placeholders = String.join(",", Collections.nCopies(codes.size(), "?"));
+        String sql = """
+                SELECT code,
+                       count() AS total_clicks,
+                       uniqExactIf(ip_hash, ip_hash != '') AS unique_visitors,
+                       max(clicked_at) AS last_clicked_at
+                FROM click_events
+                WHERE code IN (""" + placeholders + """
+                )
+                GROUP BY code
+                ORDER BY total_clicks DESC
+                LIMIT ?
+                """;
+        List<Object> params = new ArrayList<>(codes);
+        params.add(limit);
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> {
+                    Timestamp ts = rs.getTimestamp("last_clicked_at");
+                    return new TopLinkItem(
+                            rs.getString("code"),
+                            rs.getLong("total_clicks"),
+                            rs.getLong("unique_visitors"),
+                            ts != null ? ts.toInstant() : null
+                    );
+                },
+                params.toArray()
         );
     }
 

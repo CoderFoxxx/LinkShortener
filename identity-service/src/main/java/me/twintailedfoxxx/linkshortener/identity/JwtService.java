@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.UUID;
 
 @Component
 @Slf4j
@@ -32,12 +33,13 @@ public class JwtService {
         secretKey = Keys.hmacShaKeyFor(jwtSecret.getBytes());
     }
 
-    public String generateToken(String username) {
+    public String generateToken(UUID userId, String username) {
         Date now = new Date();
         Date expiration = new Date(now.getTime() + jwtExpiration);
 
         return Jwts.builder()
                 .setSubject(username)
+                .claim("uid", userId != null ? userId.toString() : null)
                 .claim("type", TokenType.ACCESS.name())
                 .setIssuedAt(now)
                 .setExpiration(expiration)

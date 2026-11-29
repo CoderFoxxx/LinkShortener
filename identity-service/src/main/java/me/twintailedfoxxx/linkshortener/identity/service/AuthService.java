@@ -40,7 +40,7 @@ public class AuthService {
         String hashedPassword = encoder.encode(password);
         User user = new User(username, hashedPassword);
         User savedUser = userRepository.save(user);
-        String token = jwtService.generateToken(savedUser.getUsername());
+        String token = jwtService.generateToken(savedUser.getUserId(), savedUser.getUsername());
         String refreshToken = jwtService.generateRefreshToken(savedUser.getUsername());
         Instant refreshTokenExpiration = Instant.now().plus(7, ChronoUnit.DAYS);
         RefreshToken savedRefreshToken = refreshTokenRepository.save(new RefreshToken(username, refreshToken,
@@ -66,7 +66,7 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This pair of username and password do not exist");
         }
 
-        String token = jwtService.generateToken(username);
+        String token = jwtService.generateToken(user.getUserId(), username);
         String refreshToken = jwtService.generateRefreshToken(username);
 
         if(refreshTokenRepository.findByUsername(username).isPresent()) {
@@ -96,7 +96,9 @@ public class AuthService {
         }
 
         String username = refreshToken.getUsername();
-        String newToken = jwtService.generateToken(refreshToken.getUsername());
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found"));
+        String newToken = jwtService.generateToken(user.getUserId(), username);
         String newRefreshToken = jwtService.generateRefreshToken(username);
 
         refreshTokenRepository.delete(refreshToken);

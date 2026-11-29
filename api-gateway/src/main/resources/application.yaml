@@ -27,6 +27,9 @@ spring:
               predicates:
                 - Path=/api/auth/**
 
+jwt:
+  secret: ${JWT_SECRET:xdrMaUv9H9XZxvQ860zZpTiBvMBAic6y5utkEMNm00PpKLw2LN0dfd1F2uQTmkv6}
+
 management:
   endpoint:
     health:

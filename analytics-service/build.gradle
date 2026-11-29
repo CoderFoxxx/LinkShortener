@@ -22,6 +22,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-restclient'
     implementation 'org.springframework.boot:spring-boot-starter-kafka'
     implementation 'com.clickhouse:clickhouse-jdbc:0.7.1:all'
     testImplementation 'org.springframework.boot:spring-boot-starter-jdbc-test'
