@@ -1,16 +1,19 @@
 # LinkShortener
 
-A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **ClickHouse**, featuring a minimalist light/dark web interface, JWT authentication, owner-scoped link management & analytics, and Kubernetes manifests.
+A microservices URL shortener built with **Spring Boot**, **Spring Cloud Gateway**, **PostgreSQL**, **Redis**, **Apache Kafka**, and **ClickHouse**, featuring a minimalist light/dark web interface, JWT authentication, one-time & temporary links, owner-scoped analytics, and Kubernetes manifests.
 
 ## Features
 
-- **Minimalist Web UI (`/`):** Centered paste-to-shorten input that animates into the generated short link with one-click copy and a light/dark theme toggle.
+- **Minimalist Web UI (`/`):** Centered paste-to-shorten input that animates into the generated short link with one-click copy, light/dark theme toggle, and inline icon controls for link expiration (`10m`, `1h`, `24h`, `7d`) and one-time links.
 - **Authentication UI (`/auth.html`):** Sign in / sign up flow backed by `identity-service` issuing JWT access and refresh tokens.
-- **Owner-Scoped Management & Privacy:** `api-gateway` validates JWTs and injects a verified `X-User-Id` header so users only view, edit, delete, and inspect analytics for their own links (while anonymous shortening remains open on `/`).
+- **One-Time & Temporary Links (Authenticated Users):**
+  - **One-time links:** Atomically consumed in PostgreSQL on first redirect (`410 Gone` afterward) and never cached in Redis.
+  - **Temporary links:** Expire at `expires_at` (`410 Gone` afterward), with Redis cache TTL capped to `min(REDIS_TTL_MINUTES, remaining link TTL)`.
+- **Owner-Scoped Management & Privacy:** `api-gateway` validates JWTs and injects a verified `X-User-Id` header so users only view, edit, delete, and inspect analytics for their own links (while anonymous permanent shortening remains open on `/`).
 - **URL Validation:** Client- and server-side checks (`http://`/`https://` scheme, valid syntax, host presence) with clear error feedback.
 - **High-Speed Redirects:** `redirect-service` checks Redis first for sub-millisecond lookups, falling back to `links-service` (`/internal/links/{code}`) on cache miss and repopulating Redis.
 - **Async Click Analytics:** Every `302` redirect publishes a `ClickEvent` (code, timestamp, referrer, user-agent, language, country, UTM params, cache hit, latency, SHA-256 IP hash) to Kafka without blocking redirects.
-- **Analytics Dashboard (`/dashboard.html`):** Top Links leaderboard, paginated All Links table with inline Edit/Delete actions, `24h`/`7d`/`30d`/`90d` time-series charts, peak hours, bot filtering, and 8 breakdown dimensions powered by ClickHouse (`MergeTree`).
+- **Analytics Dashboard (`/dashboard.html`):** Top Links leaderboard, paginated All Links table with status badges (`Active`, `One-time`, `Used`, `Temporary`, `Expired`) and inline Edit/Delete actions, `24h`/`7d`/`30d`/`90d` time-series charts, peak hours, bot filtering, and 8 breakdown dimensions powered by ClickHouse (`MergeTree`).
 
 ## Architecture
 
@@ -29,7 +32,7 @@ flowchart LR
     Identity --> IdentityDB[("PostgreSQL 17 (identity)")]
 
     Redirect -->|"Fast lookup"| Redis
-    Redirect -.->|"Cache miss"| Links
+    Redirect -.->|"Cache miss / One-time"| Links
     Redirect -->|"Async ClickEvent"| Kafka(("Apache Kafka"))
 
     Kafka --> Analytics
@@ -42,10 +45,18 @@ flowchart LR
 | Service | Port | Responsibility |
 | :--- | :--- | :--- |
 | `api-gateway` | `8080` | Routing, JWT validation (`X-User-Id` injection), and static UI (`index.html`, `dashboard.html`, `auth.html`) |
-| `links-service` | `8081` | URL validation, Base62 `SecureRandom` code generation, owner-scoped CRUD & pagination, PostgreSQL + Flyway |
-| `redirect-service` | `8082` | Cache-aside `302` redirects and async Kafka `ClickEvent` publishing |
+| `links-service` | `8081` | URL validation, Base62 `SecureRandom` code generation, atomic one-time consumption, owner-scoped CRUD & pagination, PostgreSQL + Flyway |
+| `redirect-service` | `8082` | Cache-aside `302` redirects, `410 Gone` handling, and async Kafka `ClickEvent` publishing |
 | `analytics-service` | `8083` | Kafka consumer, User-Agent/UTM/header enrichment, owner-verified ClickHouse analytics API |
 | `identity-service` | `8084` | User registration, login, BCrypt password hashing, JWT access/refresh token issuance & rotation |
+
+## Configuration (Docker Environment Variables)
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `SHORT_CODE_LENGTH` | `8` | Generated Base62 short code length (`links-service` & `api-gateway` route) |
+| `REDIS_TTL_MINUTES` | `10` | Redis cache TTL in minutes (`links-service` & `redirect-service`) |
+| `MAX_COLLISION_RETRIES` | `5` | Max DB unique-constraint retry attempts on code generation (`links-service`) |
 
 ## Tech Stack
 
@@ -88,11 +99,11 @@ cd ../analytics-service && ./gradlew test
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/shorten` | Optional | Form param `longUrl` → returns `201 Created` with the 8-char code |
+| `POST` | `/shorten` | Optional (Required for one-time / TTL) | JSON `{ longUrl, isOneTime, ttlInMinutes }` → returns `201 Created` with the short code |
 | `GET` | `/api/links?page=0&size=10` | Bearer JWT | Returns paginated list of the signed-in user's links |
 | `PATCH` | `/api/links/{code}` | Bearer JWT | Updates destination URL (`{ longUrl }`) for owned link |
 | `DELETE` | `/api/links/{code}` | Bearer JWT | Deletes an owned link and evicts Redis cache |
-| `GET` | `/{code}` | Public | Redirects (`302 Found`) to the original URL, or `404 Not Found` |
+| `GET` | `/{code}` | Public | Redirects (`302 Found`), `410 Gone` if expired/used, or `404 Not Found` |
 | `POST` | `/api/auth/register` | Public | Registers a user and returns `{ accessToken, refreshToken }` |
 | `POST` | `/api/auth/login` | Public | Authenticates a user and returns `{ accessToken, refreshToken }` |
 | `POST` | `/api/auth/refresh` | Public | Rotates a refresh token and returns `{ token, refreshToken }` |

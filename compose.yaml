@@ -8,6 +8,7 @@ services:
       - REDIRECT_SERVICE_URI=http://redirect-service:8082
       - ANALYTICS_SERVICE_URI=http://analytics-service:8083
       - IDENTITY_SERVICE_URI=http://identity-service:8084
+      - SHORT_CODE_LENGTH=${SHORT_CODE_LENGTH:-8}
     depends_on:
       links-service:
         condition: service_started
@@ -29,6 +30,9 @@ services:
       - SPRING_DATASOURCE_PASSWORD=Q5h4oi5c!X70
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
+      - SHORT_CODE_LENGTH=${SHORT_CODE_LENGTH:-8}
+      - REDIS_TTL_MINUTES=${REDIS_TTL_MINUTES:-10}
+      - MAX_COLLISION_RETRIES=${MAX_COLLISION_RETRIES:-5}
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,6 +49,7 @@ services:
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
       - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - REDIS_TTL_MINUTES=${REDIS_TTL_MINUTES:-10}
     depends_on:
       redis:
         condition: service_healthy

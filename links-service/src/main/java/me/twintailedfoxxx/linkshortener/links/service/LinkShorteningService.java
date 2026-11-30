@@ -4,6 +4,7 @@ import me.twintailedfoxxx.linkshortener.links.entity.Link;
 import me.twintailedfoxxx.linkshortener.links.repository.LinkRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,23 +29,68 @@ public class LinkShorteningService {
 
     private static final String ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final int CODE_LENGTH = 8;
-    private static final long LINK_TTL_MINS = 10;
-    private static final int MAX_COLLISION_RETRIES = 5;
 
-    public LinkShorteningService(StringRedisTemplate redisTemplate,
-                                 LinkRepository linkRepository) {
+    private final int codeLength;
+    private final long redisTtlMinutes;
+    private final int maxCollisionRetries;
+
+    public LinkShorteningService(
+            StringRedisTemplate redisTemplate,
+            LinkRepository linkRepository,
+            @Value("${link-shortener.code-length:8}") int codeLength,
+            @Value("${link-shortener.redis-ttl-minutes:10}") long redisTtlMinutes,
+            @Value("${link-shortener.max-collision-retries:5}") int maxCollisionRetries) {
         this.redisTemplate = redisTemplate;
         this.linkRepository = linkRepository;
+        this.codeLength = Math.max(1, codeLength);
+        this.redisTtlMinutes = Math.max(1L, redisTtlMinutes);
+        this.maxCollisionRetries = Math.max(1, maxCollisionRetries);
     }
 
     public Link shorten(String longUrl, UUID authorId) {
-        return shorten(longUrl, authorId, LINK_TTL_MINS);
+        return shorten(longUrl, authorId, false, null);
+    }
+
+    public Link shorten(String longUrl, UUID authorId, boolean isOneTime) {
+        return shorten(longUrl, authorId, isOneTime, null);
+    }
+
+    public Link shorten(String url, UUID authorId, Long linkTtlMinutes) {
+        return shorten(url, authorId, false, linkTtlMinutes);
     }
 
     public Optional<Link> findLinkByCode(String code) {
         return linkRepository.findByCode(code);
     }
+
+    public Optional<InternalResolveResult> resolveForRedirect(String code) {
+        Optional<Link> opt = findLinkByCode(code);
+        if (opt.isEmpty()) {
+            return Optional.empty();
+        }
+
+        Link link = opt.get();
+        Instant now = Instant.now();
+
+        if (link.getExpiresAt() != null && !link.getExpiresAt().isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.GONE, "Link has expired");
+        }
+
+        if (link.isOneTime()) {
+            int updated = linkRepository.consumeOneTime(code, now);
+            if (updated == 0) {
+                throw new ResponseStatusException(HttpStatus.GONE, "One-time link has already been used");
+            }
+            return Optional.of(new InternalResolveResult(link.getLongUrl(), true, null));
+        }
+
+        Long remainingTtlSeconds = link.getExpiresAt() != null
+                ? Math.max(1L, Duration.between(now, link.getExpiresAt()).getSeconds())
+                : null;
+        return Optional.of(new InternalResolveResult(link.getLongUrl(), false, remainingTtlSeconds));
+    }
+
+    public record InternalResolveResult(String longUrl, boolean oneTime, Long remainingTtlSeconds) {}
 
     public Optional<String> findLongUrlByCode(String code) {
         return findLinkByCode(code).map(Link::getLongUrl);
@@ -61,6 +108,28 @@ public class LinkShorteningService {
         return linkRepository.findCodesByAuthorId(authorId);
     }
 
+    public Link shorten(String longUrl, UUID authorId, boolean isOneTime, Long linkTtlMinutes) {
+        if (authorId == null && (isOneTime || linkTtlMinutes != null)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to create one-time or temporary links.");
+        }
+        if (linkTtlMinutes != null && linkTtlMinutes <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TTL must be a positive number");
+        }
+
+        Link saved = saveWithRetry(longUrl, authorId, isOneTime, linkTtlMinutes);
+
+        if (redisTemplate != null && !isOneTime) {
+            long ttl = Math.min(redisTtlMinutes, (linkTtlMinutes != null ? linkTtlMinutes : redisTtlMinutes));
+            try {
+                redisTemplate.opsForValue().set("link:" + saved.getCode(), longUrl, Duration.ofMinutes(ttl));
+            } catch (Exception ex) {
+                logger.warn("Failed to populate cache: {}", ex.getMessage(), ex);
+            }
+        }
+
+        return saved;
+    }
+
     public Link updateLongUrl(String code, UUID authorId, String newLongUrl) {
         Link link = requireOwnedLink(code, authorId);
         link.setLongUrl(newLongUrl);
@@ -68,7 +137,7 @@ public class LinkShorteningService {
 
         if (redisTemplate != null) {
             try {
-                redisTemplate.opsForValue().set("link:" + code, newLongUrl, Duration.ofMinutes(LINK_TTL_MINS));
+                redisTemplate.opsForValue().set("link:" + code, newLongUrl, Duration.ofMinutes(redisTtlMinutes));
             } catch (Exception ex) {
                 logger.warn("Failed to update Redis cache for {}: {}", code, ex.getMessage(), ex);
             }
@@ -82,7 +151,7 @@ public class LinkShorteningService {
 
         if (redisTemplate != null) {
             try {
-                redisTemplate.delete(List.of("link:" + code, "link:owner:" + code));
+                redisTemplate.delete("link:" + code);
             } catch (Exception ex) {
                 logger.warn("Failed to evict Redis cache for {}: {}", code, ex.getMessage(), ex);
             }
@@ -95,6 +164,7 @@ public class LinkShorteningService {
         if (authorId == null || !authorId.equals(link.getAuthorId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this link");
         }
+
         return link;
     }
 
@@ -104,31 +174,18 @@ public class LinkShorteningService {
         return PageRequest.of(safePage, safeSize, Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
-    private Link shorten(String longUrl, UUID authorId, long ttl) {
-        Link saved = saveWithRetry(longUrl, authorId);
+    private Link saveWithRetry(String longUrl, UUID authorId, boolean isOneTime, Long linkTtlMinutes) {
+        Instant expiresAt = linkTtlMinutes != null
+                ? Instant.now().plus(Duration.ofMinutes(linkTtlMinutes))
+                : null;
 
-        if (redisTemplate != null) {
+        for (int attempt = 0; attempt < maxCollisionRetries; attempt++) {
+            String code = generateCode(codeLength);
             try {
-                redisTemplate.opsForValue().set("link:" + saved.getCode(), longUrl, Duration.ofMinutes(ttl));
-                if (authorId != null) {
-                    redisTemplate.opsForValue().set("link:owner:" + saved.getCode(), authorId.toString(), Duration.ofMinutes(ttl));
-                }
-            } catch (Exception ex) {
-                logger.warn("Failed to populate cache: {}", ex.getMessage(), ex);
-            }
-        }
-
-        return saved;
-    }
-
-    private Link saveWithRetry(String longUrl, UUID authorId) {
-        for (int attempt = 0; attempt < MAX_COLLISION_RETRIES; attempt++) {
-            String code = generateCode(CODE_LENGTH);
-            try {
-                return linkRepository.save(new Link(code, longUrl, authorId));
+                return linkRepository.save(new Link(code, longUrl, authorId, isOneTime, expiresAt));
             } catch (DataIntegrityViolationException ex) {
-                if (attempt == MAX_COLLISION_RETRIES - 1) {
-                    throw new IllegalStateException("Failed to generate a unique short code after " + MAX_COLLISION_RETRIES + " attempts", ex);
+                if (attempt == maxCollisionRetries - 1) {
+                    throw new IllegalStateException("Failed to generate a unique short code after " + maxCollisionRetries + " attempts", ex);
                 }
             }
         }

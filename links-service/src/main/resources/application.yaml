@@ -20,6 +20,11 @@ spring:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
 
+link-shortener:
+  code-length: ${SHORT_CODE_LENGTH:8}
+  redis-ttl-minutes: ${REDIS_TTL_MINUTES:10}
+  max-collision-retries: ${MAX_COLLISION_RETRIES:5}
+
 management:
   endpoint:
     health:

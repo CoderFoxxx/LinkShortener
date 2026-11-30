@@ -21,7 +21,7 @@ spring:
               uri: ${REDIRECT_SERVICE_URI:http://redirect-service:8082}
               predicates:
                 - Method=GET
-                - Path=/{code:[A-Za-z0-9]+}
+                - Path=/{code:[A-Za-z0-9]{${SHORT_CODE_LENGTH:8}}}
             - id: identity-service
               uri: ${IDENTITY_SERVICE_URI:http://identity-service:8084}
               predicates:

@@ -1,5 +1,6 @@
 package me.twintailedfoxxx.linkshortener.links.controller;
 
+import me.twintailedfoxxx.linkshortener.links.LinkShortRequest;
 import me.twintailedfoxxx.linkshortener.links.entity.Link;
 import me.twintailedfoxxx.linkshortener.links.service.LinkShorteningService;
 import org.springframework.data.domain.Page;
@@ -21,14 +22,23 @@ public class LinkShorteningController {
     }
 
     @PostMapping("/shorten")
-    public ResponseEntity<String> shorten(@RequestParam("longUrl") String longUrl,
+    public ResponseEntity<String> shorten(@RequestBody LinkShortRequest request,
                                           @RequestHeader(value = "X-User-Id", required = false) UUID userId) {
-        String validationError = validateUrl(longUrl);
+        String validationError = validateUrl(request.longUrl());
         if (validationError != null) {
             return ResponseEntity.badRequest().body(validationError);
         }
 
-        Link link = linkShorteningService.shorten(longUrl.trim(), userId);
+        if (request.ttlInMinutes() != null && request.ttlInMinutes() <= 0) {
+            return ResponseEntity.badRequest().body("Expiration time must be greater than 0.");
+        }
+
+        if (userId == null && (request.isOneTime() || request.ttlInMinutes() != null)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Sign in to create one-time or temporary links.");
+        }
+
+        Link link = linkShorteningService.shorten(request.longUrl().trim(), userId, request.isOneTime(), request.ttlInMinutes());
         return ResponseEntity.status(HttpStatus.CREATED).body(link.getCode());
     }
 
@@ -39,7 +49,7 @@ public class LinkShorteningController {
             @RequestHeader(value = "X-User-Id") UUID authorId) {
         Page<Link> result = linkShorteningService.findAllLinksByAuthorId(authorId, page, size);
         List<LinkSummary> items = result.getContent().stream()
-                .map(link -> new LinkSummary(link.getCode(), link.getLongUrl(), link.getAuthorId(), link.getCreatedAt()))
+                .map(this::toSummary)
                 .toList();
 
         return new PagedLinksResponse(
@@ -63,7 +73,7 @@ public class LinkShorteningController {
         }
 
         Link updated = linkShorteningService.updateLongUrl(code, authorId, longUrl.trim());
-        return ResponseEntity.ok(new LinkSummary(updated.getCode(), updated.getLongUrl(), updated.getAuthorId(), updated.getCreatedAt()));
+        return ResponseEntity.ok(toSummary(updated));
     }
 
     @DeleteMapping("/api/links/{code}")
@@ -75,8 +85,8 @@ public class LinkShorteningController {
     }
 
     @GetMapping("/internal/links/{code}")
-    public ResponseEntity<String> getLink(@PathVariable("code") String code) {
-        return linkShorteningService.findLongUrlByCode(code)
+    public ResponseEntity<LinkShorteningService.InternalResolveResult> getLink(@PathVariable("code") String code) {
+        return linkShorteningService.resolveForRedirect(code)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -119,7 +129,19 @@ public class LinkShorteningController {
         return null;
     }
 
+    private LinkSummary toSummary(Link link) {
+        return new LinkSummary(
+                link.getCode(),
+                link.getLongUrl(),
+                link.getAuthorId(),
+                link.isOneTime(),
+                link.getExpiresAt(),
+                link.getLastUsedAt(),
+                link.getCreatedAt()
+        );
+    }
+
     public record UpdateLinkRequest(String longUrl) {}
-    public record LinkSummary(String code, String longUrl, UUID authorId, Instant createdAt) {}
+    public record LinkSummary(String code, String longUrl, UUID authorId, boolean oneTime, Instant expiresAt, Instant lastUsedAt, Instant createdAt) {}
     public record PagedLinksResponse(List<LinkSummary> content, int page, int size, long totalElements, int totalPages) {}
 }

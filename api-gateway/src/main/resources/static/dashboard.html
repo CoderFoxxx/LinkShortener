@@ -276,6 +276,16 @@
         .empty { color: var(--muted); font-size: 13.5px; padding: 8px 0; }
 
         .row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+        .status-badge {
+            display: inline-block;
+            font-size: 11.5px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            white-space: nowrap;
+        }
+        .status-badge.warn { color: var(--error); border-color: var(--error); }
         .btn-danger { color: var(--error); border-color: var(--border); }
         .btn-danger:hover:not(:disabled) { border-color: var(--error); }
 
@@ -548,6 +558,24 @@
         }
     }
 
+    function formatLinkStatus(link) {
+        const now = Date.now();
+        const expired = link.expiresAt && new Date(link.expiresAt).getTime() <= now;
+        if (link.oneTime && link.lastUsedAt) {
+            return '<span class="status-badge warn">Used</span>';
+        }
+        if (expired) {
+            return '<span class="status-badge warn">Expired</span>';
+        }
+        if (link.oneTime) {
+            return '<span class="status-badge">One-time</span>';
+        }
+        if (link.expiresAt) {
+            return `<span class="status-badge" title="${formatTime(link.expiresAt)}">Temporary</span>`;
+        }
+        return '<span class="status-badge">Active</span>';
+    }
+
     async function loadAllLinks(page) {
         const container = document.getElementById('allLinksContainer');
         const paginationBar = document.getElementById('paginationBar');
@@ -565,12 +593,13 @@
 
             container.innerHTML = `
                 <table>
-                    <thead><tr><th>Code</th><th>Destination URL</th><th class="num">Created</th><th class="num">Actions</th></tr></thead>
+                    <thead><tr><th>Code</th><th>Destination URL</th><th>Status</th><th class="num">Created</th><th class="num">Actions</th></tr></thead>
                     <tbody>
                         ${data.content.map(link => `
                             <tr class="clickable" data-code="${escapeHtml(link.code)}">
                                 <td><span class="code-pill">${escapeHtml(link.code)}</span></td>
                                 <td class="url-cell" title="${escapeHtml(link.longUrl)}">${escapeHtml(link.longUrl)}</td>
+                                <td>${formatLinkStatus(link)}</td>
                                 <td class="num">${formatTime(link.createdAt)}</td>
                                 <td class="num">
                                     <div class="row-actions">

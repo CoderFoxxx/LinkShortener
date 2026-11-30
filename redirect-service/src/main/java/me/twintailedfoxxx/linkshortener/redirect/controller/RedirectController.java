@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -32,7 +33,12 @@ public class RedirectController {
     @GetMapping("/{code:[A-Za-z0-9]+}")
     public ResponseEntity<Void> redirect(@PathVariable("code") String code, HttpServletRequest request) {
         long startNanos = System.nanoTime();
-        Optional<RedirectService.ResolveResult> resolved = redirectService.resolve(code);
+        Optional<RedirectService.ResolveResult> resolved;
+        try {
+            resolved = redirectService.resolve(code);
+        } catch (ResponseStatusException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).build();
+        }
         long latencyMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
 
         if (resolved.isEmpty()) {
@@ -42,7 +48,6 @@ public class RedirectController {
         RedirectService.ResolveResult result = resolved.get();
         ClickEvent event = new ClickEvent(
                 code,
-                result.linkOwner(),
                 Instant.now(),
                 request.getHeader(HttpHeaders.REFERER),
                 request.getHeader(HttpHeaders.USER_AGENT),

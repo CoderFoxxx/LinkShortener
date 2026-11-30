@@ -25,6 +25,8 @@
             --btn-hover: #2a2a2a;
             --error: #dc2626;
             --success: #16a34a;
+            --accent: #2563eb;
+            --accent-bg: rgba(37, 99, 235, 0.12);
         }
 
         [data-theme="dark"] {
@@ -40,6 +42,8 @@
             --btn-hover: #dcdcdc;
             --error: #f87171;
             --success: #4ade80;
+            --accent: #60a5fa;
+            --accent-bg: rgba(96, 165, 250, 0.16);
         }
 
         * {
@@ -94,6 +98,7 @@
         [data-theme="dark"] .icon-moon { display: none; }
 
         .stage {
+            position: relative;
             width: 100%;
             max-width: 560px;
             display: flex;
@@ -163,7 +168,8 @@
         }
 
         #urlInput {
-            width: 100%;
+            flex: 1;
+            min-width: 0;
             height: 100%;
             border: none;
             outline: none;
@@ -171,6 +177,105 @@
             color: var(--text);
             font-size: 16px;
             font-family: inherit;
+        }
+
+        .input-tools {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        .tool-btn {
+            height: 36px;
+            min-width: 36px;
+            padding: 0 8px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--muted);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            cursor: pointer;
+            transition: color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+        }
+
+        .tool-btn:hover {
+            color: var(--text);
+            background: rgba(128, 128, 128, 0.1);
+        }
+
+        .tool-btn:active {
+            transform: scale(0.95);
+        }
+
+        .tool-btn.active {
+            color: var(--accent);
+            background: var(--accent-bg);
+        }
+
+        .tool-btn.locked {
+            opacity: 0.45;
+        }
+
+        .tool-btn svg {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        .ttl-label:empty {
+            display: none;
+        }
+
+        .ttl-popover {
+            position: absolute;
+            top: 68px;
+            right: 44px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            padding: 5px;
+            display: flex;
+            flex-direction: column;
+            min-width: 112px;
+            z-index: 20;
+        }
+
+        .ttl-popover[hidden] {
+            display: none;
+        }
+
+        .ttl-option {
+            border: none;
+            background: transparent;
+            color: var(--text);
+            font-family: inherit;
+            font-size: 13px;
+            text-align: left;
+            padding: 7px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .ttl-option:hover {
+            background: rgba(128, 128, 128, 0.1);
+        }
+
+        .ttl-option.selected {
+            color: var(--accent);
+            font-weight: 600;
         }
 
         #urlInput::placeholder {
@@ -320,6 +425,21 @@
                     spellcheck="false"
                     aria-label="Long URL"
                 />
+                <div class="input-tools">
+                    <button class="tool-btn" id="ttlBtn" type="button" title="Set expiration" aria-label="Set expiration" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <polyline points="12 7 12 12 15.5 14"></polyline>
+                        </svg>
+                        <span class="ttl-label" id="ttlLabel"></span>
+                    </button>
+                    <button class="tool-btn" id="oneTimeBtn" type="button" title="One-time link" aria-label="Toggle one-time link" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.8"></circle>
+                            <path d="M12 8.2v7.6M10.2 9.8L12 8.2" stroke-width="2"></path>
+                        </svg>
+                    </button>
+                </div>
             </div>
 
             <div class="panel result-panel">
@@ -329,6 +449,14 @@
                     <button id="resetBtn" class="reset-btn" type="button" aria-label="Shorten another URL" title="Shorten another URL">&times;</button>
                 </div>
             </div>
+        </div>
+
+        <div class="ttl-popover" id="ttlPopover" hidden>
+            <button class="ttl-option selected" type="button" data-ttl="" data-label="">Never</button>
+            <button class="ttl-option" type="button" data-ttl="10" data-label="10m">10 minutes <span>10m</span></button>
+            <button class="ttl-option" type="button" data-ttl="60" data-label="1h">1 hour <span>1h</span></button>
+            <button class="ttl-option" type="button" data-ttl="1440" data-label="24h">24 hours <span>24h</span></button>
+            <button class="ttl-option" type="button" data-ttl="10080" data-label="7d">7 days <span>7d</span></button>
         </div>
 
         <p class="feedback" id="feedback" role="alert"></p>
@@ -343,7 +471,30 @@
         const resetBtn = document.getElementById('resetBtn');
         const feedback = document.getElementById('feedback');
 
+        const ttlBtn = document.getElementById('ttlBtn');
+        const ttlLabel = document.getElementById('ttlLabel');
+        const ttlPopover = document.getElementById('ttlPopover');
+        const oneTimeBtn = document.getElementById('oneTimeBtn');
+
         let isSubmitting = false;
+        let isLoggedIn = false;
+        let selectedTtl = null;
+        let isOneTime = false;
+
+        function setTtl(minutes, label) {
+            selectedTtl = minutes ? Number(minutes) : null;
+            ttlLabel.textContent = label || '';
+            ttlBtn.classList.toggle('active', Boolean(selectedTtl));
+            ttlPopover.querySelectorAll('.ttl-option').forEach(opt => {
+                opt.classList.toggle('selected', opt.dataset.ttl === (minutes || ''));
+            });
+        }
+
+        function setOneTime(active) {
+            isOneTime = Boolean(active);
+            oneTimeBtn.classList.toggle('active', isOneTime);
+            oneTimeBtn.setAttribute('aria-pressed', String(isOneTime));
+        }
 
         function renderAuthNav() {
             const username = localStorage.getItem('username');
@@ -351,14 +502,59 @@
             const authLink = document.getElementById('authLink');
             const userBadge = document.getElementById('userBadge');
             const logoutBtn = document.getElementById('logoutBtn');
-            const loggedIn = Boolean(username && token);
-            authLink.hidden = loggedIn;
-            userBadge.hidden = !loggedIn;
-            logoutBtn.hidden = !loggedIn;
-            if (loggedIn) {
+            isLoggedIn = Boolean(username && token);
+            authLink.hidden = isLoggedIn;
+            userBadge.hidden = !isLoggedIn;
+            logoutBtn.hidden = !isLoggedIn;
+            if (isLoggedIn) {
                 userBadge.textContent = `@${username}`;
             }
+
+            ttlBtn.classList.toggle('locked', !isLoggedIn);
+            oneTimeBtn.classList.toggle('locked', !isLoggedIn);
+            ttlBtn.title = isLoggedIn ? 'Set expiration' : 'Sign in to set expiration';
+            oneTimeBtn.title = isLoggedIn ? 'One-time link' : 'Sign in to create one-time links';
+            if (!isLoggedIn) {
+                setTtl('', '');
+                setOneTime(false);
+                ttlPopover.hidden = true;
+            }
         }
+
+        ttlBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!isLoggedIn) {
+                window.location.href = '/auth.html';
+                return;
+            }
+            const nextHidden = !ttlPopover.hidden;
+            ttlPopover.hidden = nextHidden;
+            ttlBtn.setAttribute('aria-expanded', String(!nextHidden));
+        });
+
+        ttlPopover.querySelectorAll('.ttl-option').forEach(opt => {
+            opt.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setTtl(opt.dataset.ttl, opt.dataset.label);
+                ttlPopover.hidden = true;
+                ttlBtn.setAttribute('aria-expanded', 'false');
+            });
+        });
+
+        oneTimeBtn.addEventListener('click', () => {
+            if (!isLoggedIn) {
+                window.location.href = '/auth.html';
+                return;
+            }
+            setOneTime(!isOneTime);
+        });
+
+        document.addEventListener('click', () => {
+            if (!ttlPopover.hidden) {
+                ttlPopover.hidden = true;
+                ttlBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
 
         document.getElementById('logoutBtn').addEventListener('click', () => {
             localStorage.removeItem('accessToken');
@@ -445,15 +641,20 @@
             fieldShell.classList.add('is-loading');
 
             try {
-                const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+                const headers = { 'Content-Type': 'application/json' };
                 const token = localStorage.getItem('accessToken');
                 if (token) {
                     headers['Authorization'] = `Bearer ${token}`;
                 }
+                const payload = {
+                    longUrl: trimmed,
+                    isOneTime: isOneTime,
+                    ttlInMinutes: selectedTtl
+                };
                 const response = await fetch('/shorten', {
                     method: 'POST',
                     headers,
-                    body: new URLSearchParams({ longUrl: trimmed })
+                    body: JSON.stringify(payload)
                 });
 
                 if (!response.ok) {

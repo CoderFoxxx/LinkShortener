@@ -17,6 +17,9 @@ spring:
 links-service:
   uri: ${LINKS_SERVICE_URI:http://links-service:8081}
 
+link-shortener:
+  redis-ttl-minutes: ${REDIS_TTL_MINUTES:10}
+
 management:
   endpoint:
     health:

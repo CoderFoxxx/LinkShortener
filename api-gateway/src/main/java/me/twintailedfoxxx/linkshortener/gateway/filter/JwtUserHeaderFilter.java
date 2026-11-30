@@ -48,7 +48,9 @@ public class JwtUserHeaderFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
 
         if (requiresAuth(path) && userId == null) {
-            response.sendError(HttpStatus.UNAUTHORIZED.value(), "Authentication required");
+            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+            response.setContentType("application/json");
+            response.getWriter().write("{\"error\":\"Authentication required\"}");
             return;
         }
 

@@ -3,102 +3,78 @@ package me.twintailedfoxxx.linkshortener.redirect.service;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 
 @Service
 @Log4j2
 public class RedirectService {
-    private static final Duration CACHE_TTL = Duration.ofMinutes(10);
-
     private final StringRedisTemplate redisTemplate;
     private final RestClient restClient;
+    private final Duration cacheTtl;
 
     public RedirectService(
             StringRedisTemplate stringRedisTemplate,
             RestClient.Builder restClientBuilder,
-            @Value("${links-service.uri:http://links-service:8081}") String linksServiceUri) {
+            @Value("${links-service.uri:http://links-service:8081}") String linksServiceUri,
+            @Value("${link-shortener.redis-ttl-minutes:10}") long redisTtlMinutes) {
         this.redisTemplate = stringRedisTemplate;
         this.restClient = restClientBuilder.baseUrl(linksServiceUri).build();
+        this.cacheTtl = Duration.ofMinutes(Math.max(1L, redisTtlMinutes));
     }
 
     public Optional<ResolveResult> resolve(String code) {
-        String urlKey = "link:" + code;
-        String ownerKey = "link:owner:" + code;
+        String key = "link:" + code;
 
         if (redisTemplate != null) {
             try {
-                List<String> values = redisTemplate.opsForValue().multiGet(List.of(urlKey, ownerKey));
-                if (values != null && !values.isEmpty() && values.get(0) != null) {
-                    String cachedUrl = values.get(0);
-                    String cachedOwner = values.size() > 1 ? values.get(1) : null;
-                    if (cachedOwner == null) {
-                        cachedOwner = fetchAndCacheOwner(code, ownerKey);
-                    }
-                    return Optional.of(new ResolveResult(cachedUrl, cachedOwner, true));
+                String cached = redisTemplate.opsForValue().get(key);
+                if (cached != null) {
+                    return Optional.of(new ResolveResult(cached, true));
                 }
             } catch (Exception ex) {
                 log.warn("Failed to get from Redis: {}. Falling back to links-service", ex.getMessage(), ex);
             }
         }
 
-        String longUrl;
+        InternalLinkResponse response;
         try {
-            longUrl = restClient.get()
+            response = restClient.get()
                     .uri("/internal/links/{code}", code)
                     .retrieve()
-                    .body(String.class);
+                    .body(InternalLinkResponse.class);
         } catch (HttpClientErrorException.NotFound ex) {
             return Optional.empty();
+        } catch (HttpClientErrorException.Gone ex) {
+            throw new ResponseStatusException(HttpStatus.GONE, "This link has expired or has already been used.");
         }
 
-        if (longUrl == null) {
+        if (response == null || response.longUrl() == null) {
             return Optional.empty();
         }
 
-        String linkOwner = fetchOwner(code);
-        if (redisTemplate != null) {
-            try {
-                redisTemplate.opsForValue().set(urlKey, longUrl, CACHE_TTL);
-                if (linkOwner != null && !linkOwner.isBlank()) {
-                    redisTemplate.opsForValue().set(ownerKey, linkOwner, CACHE_TTL);
+        if (redisTemplate != null && !response.oneTime()) {
+            long ttlSeconds = response.remainingTtlSeconds() != null
+                    ? Math.min(cacheTtl.getSeconds(), response.remainingTtlSeconds())
+                    : cacheTtl.getSeconds();
+            if (ttlSeconds > 0) {
+                try {
+                    redisTemplate.opsForValue().set(key, response.longUrl(), Duration.ofSeconds(ttlSeconds));
+                } catch (Exception ex) {
+                    log.warn("Failed to repopulate cache: {}", ex.getMessage(), ex);
                 }
-            } catch (Exception ex) {
-                log.warn("Failed to repopulate cache: {}", ex.getMessage(), ex);
             }
         }
 
-        return Optional.of(new ResolveResult(longUrl, linkOwner, false));
+        return Optional.of(new ResolveResult(response.longUrl(), false));
     }
 
-    private String fetchAndCacheOwner(String code, String ownerKey) {
-        String owner = fetchOwner(code);
-        if (owner != null && !owner.isBlank() && redisTemplate != null) {
-            try {
-                redisTemplate.opsForValue().set(ownerKey, owner, CACHE_TTL);
-            } catch (Exception ex) {
-                log.warn("Failed to cache link owner: {}", ex.getMessage());
-            }
-        }
-        return owner;
-    }
-
-    private String fetchOwner(String code) {
-        try {
-            String owner = restClient.get()
-                    .uri("/internal/links/{code}/owner", code)
-                    .retrieve()
-                    .body(String.class);
-            return owner != null ? owner.replace("\"", "").trim() : "";
-        } catch (Exception ex) {
-            return "";
-        }
-    }
-
-    public record ResolveResult(String longUrl, String linkOwner, boolean cacheHit) {}
+    public record InternalLinkResponse(String longUrl, boolean oneTime, Long remainingTtlSeconds) {}
+    public record ResolveResult(String longUrl, boolean cacheHit) {}
 }
